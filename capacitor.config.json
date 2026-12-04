@@ -1,0 +1,6 @@
+{
+  "appId": "com.mehedi.noornamaz",
+  "appName": "Noor Namaz",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

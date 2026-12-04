@@ -1,0 +1,15 @@
+{
+  "name": "noor-namaz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free, offline prayer times and adhan app",
+  "author": "Md. Mehedi Hasan",
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
