@@ -5,6 +5,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -14,6 +16,9 @@ final class Notifs {
     static final String CH_ADHAN = "noor_adhan";
     static final String CH_NOTIFY = "noor_notify";
     static final String CH_INFO = "noor_info";
+    static final String CH_SURAH = "noor_surah";
+    static final String CH_FB_AZAN = "noor_fb_azan";
+    static final String CH_FB_FAJR = "noor_fb_fajr";
 
     private Notifs() { }
 
@@ -27,6 +32,19 @@ final class Notifs {
         nm.createNotificationChannel(n);
         NotificationChannel i = new NotificationChannel(CH_INFO, "Reminders", NotificationManager.IMPORTANCE_DEFAULT);
         nm.createNotificationChannel(i);
+        NotificationChannel s = new NotificationChannel(CH_SURAH, "Surah audio", NotificationManager.IMPORTANCE_LOW);
+        s.setSound(null, null);
+        nm.createNotificationChannel(s);
+        AudioAttributes aa = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+        NotificationChannel f1 = new NotificationChannel(CH_FB_AZAN, "Adhan (backup)", NotificationManager.IMPORTANCE_HIGH);
+        f1.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/azan"), aa);
+        nm.createNotificationChannel(f1);
+        NotificationChannel f2 = new NotificationChannel(CH_FB_FAJR, "Fajr adhan (backup)", NotificationManager.IMPORTANCE_HIGH);
+        f2.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/fajr_azan"), aa);
+        nm.createNotificationChannel(f2);
     }
 
     static int icon(Context c) {
@@ -51,7 +69,7 @@ final class Notifs {
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                     .setAutoCancel(true)
                     .setContentIntent(openAppPi(c))
-                    .setPriority(CH_NOTIFY.equals(channel) ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
+                    .setPriority(CH_INFO.equals(channel) ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER);
             NotificationManagerCompat.from(c).notify(id, b.build());
         } catch (Exception ignored) { }

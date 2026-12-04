@@ -36,6 +36,11 @@ public class AdhanService extends Service {
         if (title == null) title = "Noor Namaz";
         if (text == null) text = "";
 
+        if (SurahService.isActive()) {
+            try {
+                startService(new Intent(this, SurahService.class).setAction(SurahService.ACTION_PAUSE));
+            } catch (Exception ignored) { }
+        }
         Notifs.ensureChannels(this);
         Intent stop = new Intent(this, AdhanService.class).setAction(ACTION_STOP);
         PendingIntent stopPi = PendingIntent.getService(this, 1, stop,
@@ -53,7 +58,7 @@ public class AdhanService extends Service {
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         } catch (Exception e) {
-            Notifs.show(this, Notifs.CH_NOTIFY, NOTIF_ID + 1, title, text);
+            Notifs.show(this, "fajr".equals(prayer) ? Notifs.CH_FB_FAJR : Notifs.CH_FB_AZAN, NOTIF_ID + 1, title, text);
             stopSelf();
             return START_NOT_STICKY;
         }

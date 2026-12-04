@@ -3,7 +3,7 @@
 'use strict';
 var NC = window.NC;
 var AP = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdhanPlugin) || null;
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 
 /* ---------- storage ---------- */
 var store = {
@@ -14,11 +14,12 @@ var DEF = {
   lang: 'bn', theme: 'auto', loc: { mode: 'city', idx: 0 }, method: 'karachi', asr: 'hanafi',
   adj: { fajr: 0, sunrise: 0, dhuhr: 1, asr: 0, maghrib: 1, isha: 0 },
   modes: { fajr: 'adhan', sunrise: 'off', dhuhr: 'adhan', asr: 'adhan', maghrib: 'adhan', isha: 'adhan' },
-  pre: 0, hijriOffset: -1
+  pre: 0, hijriOffset: -1,
+  ad: {}, startNotify: false, forb: { sr: 15, zw: 6, ss: 15 }
 };
 var S = store.get('nn_s', null) || {};
 (function () { for (var k in DEF) if (S[k] === undefined) S[k] = DEF[k];
-  ['adj', 'modes'].forEach(function (g) { for (var k in DEF[g]) if (S[g][k] === undefined) S[g][k] = DEF[g][k]; }); })();
+  ['adj', 'modes', 'forb'].forEach(function (g) { for (var k in DEF[g]) if (S[g][k] === undefined) S[g][k] = DEF[g][k]; }); })();
 var PRAYED = store.get('nn_prayed', {});
 var FAST = store.get('nn_fast', {});
 var QAZA = store.get('nn_qaza', { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0, witr: 0 });
@@ -127,6 +128,12 @@ var IC = {
   mosque: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2l.5 1.4h-1L12 3.2zM6.5 21V12a5.5 5.5 0 0111 0v9h-3.2v-4a2.3 2.3 0 00-4.6 0v4H6.5zM3 21v-9l1-2 1 2v9H3zm16 0v-9l1-2 1 2v9h-2z"/></svg>'
 };
 
+IC.play = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+IC.pause = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+IC.back10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6"/><text x="12" y="16.5" text-anchor="middle" font-size="7" fill="currentColor" stroke="none">10</text></svg>';
+IC.fwd10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6"/></svg>';
+IC.phones = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>';
+
 /* ---------- state ---------- */
 var tab = 'home', ovName = null, NS = null;
 var today = nowYMD();
@@ -139,14 +146,46 @@ function toast(msg) {
 }
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
 
+/* ---------- adhan time (usually some time after the waqt starts) ---------- */
+var AUTO = { fajr: 15, dhuhr: 45, asr: 30, maghrib: 3, isha: 45 };      // typical minutes after waqt start
+var AEND = { fajr: 'sunrise', dhuhr: 'asr', asr: 'maghrib', maghrib: 'isha' };
+var AMARGIN = { fajr: 30, dhuhr: 60, asr: 45, maghrib: 20 };            // keep the adhan this far before the waqt ends
+function adhanOf(p, tm, o) {
+  var st = tm[p]; if (st == null) return null;
+  var c = S.ad[p] || {};
+  if (c.m === 'min') return st + clamp(+c.v || 0, 0, 180) * 60000;
+  if (c.m === 'time' && /^\d{1,2}:\d{2}$/.test(c.v || '')) {
+    var hh = c.v.split(':');
+    return Math.round(Date.UTC(o.y, o.m - 1, o.d) + (+hh[0] * 60 + +hh[1]) * 60000 - loc().tz * 3600000);
+  }
+  var t = st + AUTO[p] * 60000, e = AEND[p] ? tm[AEND[p]] : null;
+  if (e != null) { var lim = e - AMARGIN[p] * 60000; if (t > lim) t = Math.max(st, lim); }
+  return Math.round(t);
+}
+function forbidden(tm) {
+  var f = S.forb, out = [];
+  if (typeof tm.sunrise === 'number') out.push({ id: 'sr', name: tr('সূর্যোদয়ের সময়', 'At sunrise'), a: tm.sunrise, b: tm.sunrise + f.sr * 60000 });
+  if (typeof tm.dhuhr === 'number') out.push({ id: 'zw', name: tr('ঠিক দুপুরে (যাওয়াল)', 'At midday (zawal)'), a: tm.dhuhr - f.zw * 60000, b: tm.dhuhr });
+  if (typeof tm.maghrib === 'number') out.push({ id: 'ss', name: tr('সূর্যাস্তের আগে', 'Before sunset'), a: tm.maghrib - f.ss * 60000, b: tm.maghrib });
+  return out;
+}
+function setAdMode(p, m) {
+  var t0 = nowYMD(), tm = timesOf(t0), cur = adhanOf(p, tm, t0);
+  if (cur == null) return;
+  if (m === 'min') S.ad[p] = { m: 'min', v: Math.max(0, Math.round((cur - tm[p]) / 60000)) };
+  else if (m === 'time') { var d = new Date(cur + loc().tz * 3600000); S.ad[p] = { m: 'time', v: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) }; }
+  else S.ad[p] = { m: 'auto' };
+}
+
 /* ---------- prayer logic ---------- */
 function nextInfo() {
   var now = Date.now(), t0 = nowYMD(), cur = timesOf(t0), i, p;
   var seq = [];
   [addDays(t0, -1), t0, addDays(t0, 1)].forEach(function (o) {
     var tm = o === t0 ? cur : timesOf(o);
-    FIVE.forEach(function (q) { if (tm[q]) seq.push({ p: q, t: tm[q] }); });
+    FIVE.forEach(function (q) { var ad = adhanOf(q, tm, o); if (ad) seq.push({ p: q, t: ad, s: tm[q] }); });
   });
+  seq.sort(function (x, y) { return x.t - y.t; });
   for (i = 0; i < seq.length; i++) if (seq[i].t > now) break;
   var nx = seq[i] || seq[seq.length - 1], pv = seq[i - 1] || nx;
   return { next: nx, prev: pv, today: cur, t0: t0 };
@@ -160,14 +199,17 @@ function currentRow(tm) {
 /* ---------- native alarms ---------- */
 var schedT = null;
 function reschedule() { clearTimeout(schedT); schedT = setTimeout(doSchedule, 600); }
-function alarmTitle(p, fri, pre) {
+function alarmTitle(p, fri, pre, kind) {
   if (S.lang === 'bn') {
     if (p === 'sunrise') return pre ? 'সূর্যোদয় হতে ' + n(pre) + ' মিনিট বাকি' : 'সূর্যোদয় হয়েছে';
     var nm = (p === 'dhuhr' && fri) ? 'জুমার' : PN_OF[p];
-    return pre ? nm + ' ওয়াক্ত শুরু হতে ' + n(pre) + ' মিনিট বাকি' : nm + ' ওয়াক্ত হয়েছে';
+    if (kind === 'start') return nm + ' ওয়াক্ত শুরু হয়েছে';
+    return pre ? nm + ' আজান হতে ' + n(pre) + ' মিনিট বাকি' : nm + ' আজান';
   }
   var e = pname(p, fri);
-  return pre ? e + ' in ' + pre + ' minutes' : (p === 'sunrise' ? 'Sunrise' : 'Time for ' + e);
+  if (p === 'sunrise') return pre ? 'Sunrise in ' + pre + ' minutes' : 'Sunrise';
+  if (kind === 'start') return e + ' time has started';
+  return pre ? e + ' adhan in ' + pre + ' minutes' : 'Adhan: ' + e;
 }
 function doSchedule() {
   if (!AP) return;
@@ -177,11 +219,16 @@ function doSchedule() {
     ORDER.forEach(function (p) {
       var mode = S.modes[p];
       if (mode === 'off' || !tm[p]) return;
-      if (p === 'sunrise') mode = 'notify';
-      var txt = fmtT(tm[p]) + ' - ' + L.name;
-      if (tm[p] > now) alarms.push({ id: p + '-' + k, t: tm[p], prayer: p, mode: mode, title: alarmTitle(p, fri, 0), text: txt });
-      if (S.pre > 0 && p !== 'sunrise' && tm[p] - S.pre * 60000 > now)
-        alarms.push({ id: 'pre-' + p + '-' + k, t: tm[p] - S.pre * 60000, prayer: p, mode: 'notify', title: alarmTitle(p, fri, S.pre), text: txt });
+      var five = p !== 'sunrise';
+      var at = five ? adhanOf(p, tm, o) : tm[p];
+      if (!at) return;
+      if (!five) mode = 'notify';
+      var txt = fmtT(at) + ' - ' + L.name;
+      if (at > now) alarms.push({ id: p + '-' + k, t: at, prayer: p, mode: mode, title: alarmTitle(p, fri, 0, 'adhan'), text: txt });
+      if (S.pre > 0 && five && at - S.pre * 60000 > now)
+        alarms.push({ id: 'pre-' + p + '-' + k, t: at - S.pre * 60000, prayer: p, mode: 'notify', title: alarmTitle(p, fri, S.pre, 'adhan'), text: txt });
+      if (S.startNotify && five && tm[p] > now && tm[p] < at - 60000)
+        alarms.push({ id: 'st-' + p + '-' + k, t: tm[p], prayer: p, mode: 'notify', title: alarmTitle(p, fri, 0, 'start'), text: fmtT(tm[p]) + ' - ' + L.name });
     });
   }
   try { AP.schedule({ alarms: alarms }).catch(function () { }); } catch (e) { }
@@ -228,18 +275,31 @@ function locBanner() {
     '<div class="muted sm" style="margin-bottom:8px">' + tr('এখন ' + loc().name + ' ধরে সময় দেখানো হচ্ছে।', 'Showing times for ' + loc().name + '.') + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="gps">GPS</button><button class="btn sm alt" data-act="tabmore">' + tr('জেলা বাছুন', 'Choose district') + '</button><button class="btn sm alt" data-act="locskip">' + tr('এটাই থাক', 'Keep this') + '</button></div></div>';
 }
+function fmtTP(ms) {
+  if (ms == null) return '--';
+  var t = new Date(ms + loc().tz * 3600000), h = t.getUTCHours(), m = t.getUTCMinutes(), h12 = h % 12 || 12;
+  return S.lang === 'bn' ? n(h12) + ':' + n(pad(m)) + '<small>' + period(h) + '</small>' : h12 + ':' + pad(m) + '<small>' + (h < 12 ? 'AM' : 'PM') + '</small>';
+}
 function renderHome() {
   var info = nextInfo(), tm = info.today, t0 = info.t0, fri = dow(t0) === 5, L = loc();
   var h = hij(t0), cur = currentRow(tm), key0 = key(t0), done = PRAYED[key0] || [];
   var nx = info.next, pct = Math.max(0, Math.min(100, (Date.now() - info.prev.t) / Math.max(1, nx.t - info.prev.t) * 100));
+  var hdr = '<div class="row hdr"><span class="chk none"></span><div class="nm"></div><div class="tm">' + tr('ওয়াক্ত শুরু', 'Starts') + '</div><div class="tm">' + tr('আজান', 'Adhan') + '</div><span class="bell"></span></div>';
   var rows = ORDER.map(function (p) {
-    var five = FIVE.indexOf(p), t = tm[p], past = t && t < Date.now() && p !== cur;
+    var five = FIVE.indexOf(p), t = tm[p], ad = five < 0 ? null : adhanOf(p, tm, t0);
+    var past = (ad || t) && (ad || t) < Date.now() && p !== cur;
     var m = S.modes[p];
     return '<div class="row' + (p === cur ? ' now' : '') + (past ? ' past' : '') + '">' +
       '<button class="chk' + (five < 0 ? ' none' : '') + (done[five] ? ' on' : '') + '" data-act="tick" data-p="' + p + '" aria-label="done">' + IC.check + '</button>' +
-      '<div class="nm">' + pname(p, fri) + '</div><div class="tm">' + fmtT(t) + '</div>' +
+      '<div class="nm">' + pname(p, fri) + '</div><div class="tm">' + fmtTP(t) + '</div><div class="tm">' + (ad ? fmtTP(ad) : '<span class="muted">-</span>') + '</div>' +
       '<button class="bell ' + m + '" data-act="mode" data-p="' + p + '" aria-label="alert">' + modeIcon(m) + '</button></div>';
   }).join('');
+  var fb = forbidden(tm), nowMs = Date.now(), act = null;
+  fb.forEach(function (f) { if (nowMs >= f.a && nowMs < f.b) act = f; });
+  var fchip = act ? '<div class="forb">' + tr('এখন নিষিদ্ধ সময়, শেষ হবে ', 'Prohibited time now, ends ') + fmtT(act.b) + '</div>' : '';
+  var fcard = '<div class="card"><b>' + tr('নিষিদ্ধ সময়', 'Prohibited prayer times') + '</b>' + fb.map(function (f) {
+    return '<div class="qz"><span>' + f.name + '</span><span class="num">' + fmtT(f.a) + ' - ' + fmtT(f.b) + '</span></div>';
+  }).join('') + '<div class="muted sm" style="margin-top:6px">' + tr('প্রচলিত হানাফি হিসাব। মিনিট বদলাতে ‘আরও’ পেজে যান, বিস্তারিত আলেমের কাছে জেনে নিন।', 'Common Hanafi calculation. Adjust the minutes in More and ask a scholar for details.') + '</div></div>';
   // tahajjud = start of last third of the night
   var nxt = timesOf(addDays(t0, 1)), tj = (tm.maghrib && nxt.fajr) ? tm.maghrib + (nxt.fajr - tm.maghrib) * 2 / 3 : null;
   var r = NC.ramadan(t0.y, t0.m, t0.d, S.hijriOffset), rc;
@@ -252,11 +312,13 @@ function renderHome() {
     '<div class="dt">' + n(t0.d) + ' ' + L2(GM[t0.m - 1]) + ' ' + n(t0.y) + '</div><div class="hj">' + hjStr(h) + '</div></div>' +
     '<div class="muted sm" style="text-align:right">' + L2(WDF[dow(t0)]) + '</div></div>' +
     '<div class="card clockrow"><span class="muted">' + tr('এখন সময়', 'Current time') + '</span><b class="num" id="clk">' + clockStr() + '</b></div>' +
-    '<div class="hero"><div class="lb">' + tr('পরবর্তী ওয়াক্ত', 'Next prayer') + '</div>' +
+    '<div class="hero"><div class="lb">' + tr('পরবর্তী আজান', 'Next adhan') + '</div>' +
     '<div class="pn">' + pname(nx.p, new Date(nx.t + L.tz * 3600000).getUTCDay() === 5) + '</div>' +
-    '<div class="pt">' + fmtT(nx.t) + '</div><div class="cd" id="cd">' + fmtCD(nx.t - Date.now()) + '</div>' +
-    '<div class="cl">' + tr('বাকি আছে', 'remaining') + '</div><div class="bar"><i id="pg" style="width:' + pct + '%"></i></div></div>' +
-    locBanner() + permBanner() + '<div class="card rows">' + rows + '</div>' +
+    '<div class="pt">' + tr('আজান ', 'Adhan ') + fmtT(nx.t) + '</div>' +
+    '<div class="hs">' + tr('ওয়াক্ত শুরু ', 'Waqt starts ') + fmtT(nx.s) + '</div>' +
+    '<div class="cd" id="cd">' + fmtCD(nx.t - Date.now()) + '</div>' +
+    '<div class="cl">' + tr('আজান হতে বাকি', 'until the adhan') + '</div><div class="bar"><i id="pg" style="width:' + pct + '%"></i></div></div>' +
+    fchip + locBanner() + permBanner() + '<div class="card rows">' + hdr + rows + '</div>' + fcard +
     '<div class="card two"><div class="kv"><div class="k">' + tr('সেহরি শেষ', 'Sehri ends') + '</div><div class="v">' + fmtT(tm.fajr) + '</div></div>' +
     '<div class="kv"><div class="k">' + tr('ইফতার', 'Iftar') + '</div><div class="v">' + fmtT(tm.maghrib) + '</div></div>' +
     '<div class="kv"><div class="k">' + tr('তাহাজ্জুদ শুরু', 'Tahajjud starts') + '</div><div class="v">' + fmtT(tj) + '</div></div>' +
@@ -282,7 +344,10 @@ function renderCal() {
     cells += '<button class="' + cls + '" data-act="day" data-d="' + i + '"><span class="g">' + n(i) + '</span><span class="h">' + n(h.d) + '</span></button>';
   }
   var hs = hij(sel), tm = timesOf(sel), fri = dow(sel) === 5;
-  var rowsT = ORDER.map(function (p) { return '<tr><td>' + pname(p, fri) + '</td><td>' + fmtT(tm[p]) + '</td></tr>'; }).join('');
+  var rowsT = '<tr class="muted sm"><td></td><td>' + tr('ওয়াক্ত শুরু', 'Starts') + '</td><td>' + tr('আজান', 'Adhan') + '</td></tr>' + ORDER.map(function (p) {
+    var ad = FIVE.indexOf(p) < 0 ? null : adhanOf(p, tm, sel);
+    return '<tr><td>' + pname(p, fri) + '</td><td>' + fmtT(tm[p]) + '</td><td>' + (ad ? fmtT(ad) : '-') + '</td></tr>';
+  }).join('');
   var r = NC.ramadan(t0.y, t0.m, t0.d, S.hijriOffset);
   var rtxt = r.inRamadan ? tr('রমজানের ' + n(r.day) + ' তম দিন', 'Ramadan day ' + r.day) : (r.days > 0 ? tr(n(r.days) + ' দিন পর রমজান', r.days + ' days to Ramadan') : '');
   return '<div class="cal-h"><button data-act="cprev">' + IC.left + '</button><div class="t"><b>' + L2(GM[calM - 1]) + ' ' + n(calY) + '</b><div class="muted sm">' + hr + '</div></div><button data-act="cnext">' + IC.right + '</button></div>' +
@@ -361,8 +426,16 @@ var PRON = [
 function seg(k, v, opts) {
   return '<div class="seg">' + opts.map(function (o) { return '<button class="' + (v === o[0] ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
 }
-function stepper(act, p, val, unit) {
-  return '<span class="step"><button data-act="' + act + '" data-p="' + p + '" data-d="-1">−</button><span>' + (val > 0 ? '+' : '') + n(val) + (unit || '') + '</span><button data-act="' + act + '" data-p="' + p + '" data-d="1">+</button></span>';
+function stepper(act, p, val, unit, nosign) {
+  return '<span class="step"><button data-act="' + act + '" data-p="' + p + '" data-d="-1">−</button><span>' + (!nosign && val > 0 ? '+' : '') + n(val) + (unit || '') + '</span><button data-act="' + act + '" data-p="' + p + '" data-d="1">+</button></span>';
+}
+function adRow(p) {
+  var c = S.ad[p] || { m: 'auto' }, t0 = nowYMD(), tm = timesOf(t0), cur = adhanOf(p, tm, t0), ctl = '';
+  var sel = '<select data-ch="admode" data-p="' + p + '">' + [['auto', tr('অটো', 'Auto')], ['min', tr('মিনিট পরে', 'Minutes after')], ['time', tr('নির্দিষ্ট সময়', 'Fixed time')]].map(function (o) {
+    return '<option value="' + o[0] + '"' + (c.m === o[0] || (!c.m && o[0] === 'auto') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  if (c.m === 'min') ctl = '<span class="step"><button data-act="adoff" data-p="' + p + '" data-d="-5">−</button><span>' + n(c.v) + tr(' মি.', ' min') + '</span><button data-act="adoff" data-p="' + p + '" data-d="5">+</button></span>';
+  else if (c.m === 'time') ctl = '<input type="time" data-ch="adtime" data-p="' + p + '" value="' + esc(c.v || '') + '">';
+  return '<div class="fld"><span class="l">' + L2(PN[p]) + '<small>' + tr('আজকের আজান ', "Today's adhan ") + fmtT(cur) + '</small></span><span class="adc">' + sel + ctl + '</span></div>';
 }
 function renderMore() {
   var i, cityOpts = '<optgroup label="' + tr('বাংলাদেশ', 'Bangladesh') + '">', gpsSel = S.loc.mode === 'gps';
@@ -381,10 +454,13 @@ function renderMore() {
     perms = '<h2>' + tr('অনুমতি', 'Permissions') + '</h2><div class="card">' +
       [['notif', 'নোটিফিকেশন', 'Notifications', 'p-notif'], ['exact', 'সঠিক সময়ের অ্যালার্ম', 'Exact alarms', 'p-exact'], ['battery', 'ব্যাটারি সীমাবদ্ধতা বন্ধ', 'Unrestricted battery', 'p-batt']].map(function (x) {
         return '<div class="pm"><span>' + (st[x[0]] ? '<span style="color:var(--ok)">✓</span> ' : '') + tr(x[1], x[2]) + '</span>' + (st[x[0]] ? '' : '<button class="btn sm" data-act="' + x[3] + '">' + tr('দিন', 'Allow') + '</button>') + '</div>';
-      }).join('') + '<div class="muted sm">' + tr('আজান বাজে ফোনের অ্যালার্ম ভলিউমে। সেটি কমিয়ে রাখলে আওয়াজ কম হবে।', 'The adhan plays at the phone alarm volume. Keep it up to hear it clearly.') + '</div></div>';
+      }).join('') + '<div class="muted sm">' + tr('আজান বাজে ফোনের অ্যালার্ম ভলিউমে। সেটি কমিয়ে রাখলে আওয়াজ কম হবে।', 'The adhan plays at the phone alarm volume. Keep it up to hear it clearly.') + '</div>' +
+      '<div class="muted sm" style="margin-top:8px">' + tr('স্ক্রিন বন্ধ থাকলে আজান না বাজলে অ্যাপ সেটিংসে গিয়ে ব্যাটারি ‘Unrestricted / No restrictions’ করুন এবং অটো-স্টার্ট চালু রাখুন।', 'If the adhan does not play with the screen off, open app settings, set battery to Unrestricted / No restrictions and allow auto-start.') + '</div>' +
+      '<div style="margin-top:8px"><button class="btn sm alt" data-act="p-app">' + tr('অ্যাপ সেটিংস খুলুন', 'Open app settings') + '</button></div></div>';
   }
-  var test = AP ? '<div class="fld"><span class="l">' + tr('আজান পরীক্ষা', 'Test adhan') + '</span><span style="display:flex;gap:6px"><button class="btn sm alt" data-act="test" data-p="fajr">' + tr('ফজর', 'Fajr') + '</button><button class="btn sm alt" data-act="test" data-p="dhuhr">' + tr('অন্যান্য', 'Other') + '</button><button class="btn sm" data-act="teststop">' + tr('থামান', 'Stop') + '</button></span></div>' : '';
-  return '<div class="tiles"><button class="tile" data-act="ov" data-o="qibla">' + IC.qibla + tr('কিবলা', 'Qibla') + '</button><button class="tile" data-act="ov" data-o="tasbih">' + IC.tasbih + tr('তসবিহ', 'Tasbih') + '</button><button class="tile" data-act="ov" data-o="dua">' + IC.dua + tr('দোয়া', 'Duas') + '</button></div>' +
+  var test = AP ? '<div class="fld"><span class="l">' + tr('আজান পরীক্ষা', 'Test adhan') + '</span><span style="display:flex;gap:6px"><button class="btn sm alt" data-act="test" data-p="fajr">' + tr('ফজর', 'Fajr') + '</button><button class="btn sm alt" data-act="test" data-p="dhuhr">' + tr('অন্যান্য', 'Other') + '</button><button class="btn sm" data-act="teststop">' + tr('থামান', 'Stop') + '</button></span></div>' +
+    '<div class="fld"><span class="l">' + tr('স্ক্রিন বন্ধ করে পরীক্ষা', 'Test with the screen off') + '<small>' + tr('চাপ দিয়ে ফোন লক করে পকেটে রাখুন, ১ মিনিট পরে আজান বাজা উচিত।', 'Tap, lock the phone and put it away; the adhan should play in 1 minute.') + '</small></span><button class="btn sm" data-act="testin">' + tr('১ মিনিট পরে', 'In 1 minute') + '</button></div>' : '';
+  return '<div class="tiles"><button class="tile" data-act="ov" data-o="qibla">' + IC.qibla + tr('কিবলা', 'Qibla') + '</button><button class="tile" data-act="ov" data-o="tasbih">' + IC.tasbih + tr('তসবিহ', 'Tasbih') + '</button><button class="tile" data-act="ov" data-o="dua">' + IC.dua + tr('দোয়া', 'Duas') + '</button><button class="tile" data-act="ov" data-o="surah">' + IC.phones + tr('সূরা', 'Surah') + '</button></div>' +
     '<h2>' + tr('ভাষা ও থিম', 'Language and theme') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('ভাষা', 'Language') + '</span>' + seg('lang', S.lang, [['bn', 'বাংলা'], ['en', 'English']]) + '</div>' +
     '<div class="fld"><span class="l">' + tr('থিম', 'Theme') + '</span>' + seg('theme', S.theme, [['auto', tr('অটো', 'Auto')], ['dark', tr('ডার্ক', 'Dark')], ['light', tr('লাইট', 'Light')]]) + '</div></div>' +
     '<h2>' + tr('লোকেশন', 'Location') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('জেলা / শহর', 'District / city') + '</span><select data-ch="city">' + (gpsSel ? '<option selected>GPS</option>' : '') + cityOpts + '</select></div>' +
@@ -394,6 +470,13 @@ function renderMore() {
     '<div class="fld"><span class="l">' + tr('হিজরি তারিখ সমন্বয়', 'Hijri date adjustment') + '<small>' + tr('সৌদি (উম্মুল কুরা) হিসাব ধরে। বাংলাদেশে চাঁদ সাধারণত ১ দিন পরে দেখা যায়, তাই ডিফল্ট −১।', 'Based on Umm al-Qura. Bangladesh usually sights the moon a day later, so the default is −1.') + '</small></span>' + stepper('hoff', 'h', S.hijriOffset, tr(' দিন', ' d')) + '</div></div>' +
     '<h2>' + tr('আজান ও রিমাইন্ডার', 'Adhan and reminders') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('ওয়াক্তের আগে রিমাইন্ডার', 'Reminder before prayer') + '</span><select data-ch="pre">' + preOpts + '</select></div>' + test +
     '<div class="muted sm" style="margin-top:6px">' + tr('প্রতিটি ওয়াক্তের আজান চালু বা বন্ধ করতে হোম পেজের ঘণ্টা আইকনে চাপ দিন।', 'Switch each prayer between adhan, notification and off using the bell on the Home screen.') + '</div></div>' + perms +
+    '<h2>' + tr('আজানের সময়', 'Adhan time') + '</h2><div class="card"><div class="muted sm" style="margin-bottom:4px">' + tr('আজান ওয়াক্ত শুরুর কিছু পরে হয়। ‘অটো’ রাখলে অ্যাপ নিজেই সময় ঠিক করে নেয়। আপনার মসজিদের সময়ের সাথে মিলাতে চাইলে বদলাতে পারেন।', 'The adhan is usually some time after the waqt starts. Keep Auto and the app decides. Change it only to match your mosque.') + '</div>' +
+    FIVE.map(adRow).join('') +
+    '<div class="fld"><span class="l">' + tr('ওয়াক্ত শুরুতেও নোটিফিকেশন', 'Also notify when the waqt starts') + '</span><button class="sw' + (S.startNotify ? ' on' : '') + '" data-act="startn"></button></div></div>' +
+    '<h2>' + tr('নিষিদ্ধ সময় (মিনিট)', 'Prohibited times (minutes)') + '</h2><div class="card">' +
+    '<div class="fld"><span class="l">' + tr('সূর্যোদয়ের পর', 'After sunrise') + '</span>' + stepper('forb', 'sr', S.forb.sr, '', true) + '</div>' +
+    '<div class="fld"><span class="l">' + tr('যোহরের আগে (যাওয়াল)', 'Before Dhuhr (zawal)') + '</span>' + stepper('forb', 'zw', S.forb.zw, '', true) + '</div>' +
+    '<div class="fld"><span class="l">' + tr('মাগরিবের আগে (সূর্যাস্ত)', 'Before Maghrib (sunset)') + '</span>' + stepper('forb', 'ss', S.forb.ss, '', true) + '</div></div>' +
     '<h2>' + tr('সময় সমন্বয় (মিনিট)', 'Time adjustment (minutes)') + '</h2><div class="card">' + adj + '<div class="muted sm" style="margin-top:6px">' + tr('যোহর ও মাগরিবে নিরাপত্তার জন্য ডিফল্ট +১ মিনিট দেওয়া আছে। স্থানীয় মসজিদের সময়ের সাথে মেলাতে বদলাতে পারেন।', 'Dhuhr and Maghrib have a +1 minute safety margin by default. Change these to match your local mosque.') + '</div></div>' +
     '<h2>' + tr('সম্পর্কে', 'About') + '</h2><div class="card about"><div class="lg">' + IC.mosque + '</div><b style="font-size:19px">Noor Namaz</b><p class="muted sm">' + tr('সংস্করণ ', 'Version ') + n(VERSION) + '</p>' +
     '<p>' + tr('তৈরি করেছেন', 'Developed by') + ' <b>Md. Mehedi Hasan</b></p>' +
@@ -423,6 +506,22 @@ function openOv(name, noPush) {
       '<button class="tc" data-act="tas"><b id="tc">' + n(TAS.count) + '</b><span id="tr">' + tr('লক্ষ্য ', 'Target ') + n(TAS.target) + tr(', পূর্ণ ', ', rounds ') + n(TAS.rounds) + tr(' বার', '') + '</span></button>' +
       '<div style="text-align:center"><button class="btn alt" data-act="tasreset">' + tr('রিসেট', 'Reset') + '</button></div>';
     el.innerHTML = html;
+  } else if (name === 'surah') {
+    if (!AP) {
+      el.innerHTML = ovHead(tr('সূরা শুনুন', 'Listen to a surah')) + '<div class="card">' + tr('এই সুবিধা শুধু অ্যাপে কাজ করে।', 'This works only inside the app.') + '</div>';
+    } else {
+      el.innerHTML = ovHead(tr('সূরা শুনুন', 'Listen to a surah')) +
+        '<div class="card player"><div class="spt" id="spt">' + tr('একটা সূরা বেছে নিন', 'Choose a surah') + '</div>' +
+        '<input type="range" id="sl" min="0" max="1000" value="0" data-ch="seek">' +
+        '<div class="ptm num"><span id="sp1">' + n('00:00') + '</span><span id="sp2">' + n('00:00') + '</span></div>' +
+        '<div class="pc"><button class="sk" data-act="sk" data-d="-10000" aria-label="-10s">' + IC.back10 + '</button><button class="pp" id="spp" data-act="stg" aria-label="play">' + IC.play + '</button><button class="sk" data-act="sk" data-d="10000" aria-label="+10s">' + IC.fwd10 + '</button></div>' +
+        '<div style="text-align:center;margin-top:10px"><button class="btn alt sm" data-act="sstop">' + tr('বন্ধ করুন', 'Stop') + '</button></div></div>' +
+        SURAHS.map(function (s) {
+          return '<div class="card sur" data-id="' + s.id + '"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr('প্রায় ' + n(s.min) + ' মিনিট', 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div>';
+        }).join('') +
+        '<div class="muted sm" style="text-align:center">' + tr('স্ক্রিন বন্ধ করলেও চলবে। স্লাইডার টেনে যেকোনো জায়গা থেকে শুনতে পারবেন।', 'Keeps playing with the screen off. Drag the slider to start from anywhere.') + '</div>';
+      startSurPoll();
+    }
   } else if (name === 'dua') {
     html = ovHead(tr('দোয়া', 'Duas')) + DUAS.map(function (d, di) {
       return '<div class="card dua"><div class="t">' + L2([d[0], d[1]]) + '</div><div class="ar">' + d[2] + '</div>' +
@@ -435,8 +534,44 @@ function openOv(name, noPush) {
 }
 function closeOv() {
   if (!ovName) return;
-  stopQibla(); ovName = null; document.getElementById('ov').hidden = true;
+  stopQibla(); stopSurPoll(); ovName = null; document.getElementById('ov').hidden = true;
   render();
+}
+var SURAHS = [
+  { id: 'yaseen', bn: 'সূরা ইয়াসিন', en: 'Surah Yasin', min: 42 },
+  { id: 'arrahman', bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 }
+];
+var sur = { id: '', playing: false, pos: 0, dur: 0 }, surTimer = null, seeking = false, lastSeek = 0, lastCmd = 0;
+function sName(id) { for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].id === id) return L2([SURAHS[i].bn, SURAHS[i].en]); return ''; }
+function fmtMS(ms) {
+  var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return n((h ? h + ':' + pad(m) : pad(m)) + ':' + pad(x));
+}
+function paintSur() {
+  var sl = document.getElementById('sl'); if (!sl) return;
+  var dur = sur.dur || 0, pos = sur.pos || 0;
+  if (!seeking && Date.now() - lastSeek > 900) sl.value = dur ? Math.round(pos / dur * 1000) : 0;
+  if (!seeking) document.getElementById('sp1').textContent = fmtMS(pos);
+  document.getElementById('sp2').textContent = fmtMS(dur);
+  document.getElementById('spp').innerHTML = sur.playing ? IC.pause : IC.play;
+  document.getElementById('spt').textContent = sur.id ? sName(sur.id) : tr('একটা সূরা বেছে নিন', 'Choose a surah');
+  Array.prototype.forEach.call(document.querySelectorAll('.sur'), function (c) { c.className = 'card sur' + (c.getAttribute('data-id') === sur.id ? ' on' : ''); });
+}
+function surPoll() {
+  if (!AP || !AP.surahState) return;
+  AP.surahState().then(function (r) {
+    if (!r.id && Date.now() - lastCmd < 2000) return;
+    sur = { id: r.id || '', playing: !!r.playing, pos: r.pos || 0, dur: r.dur || 0 };
+    paintSur();
+  }).catch(function () { });
+}
+function startSurPoll() { stopSurPoll(); surPoll(); surTimer = setInterval(surPoll, 500); }
+function stopSurPoll() { if (surTimer) { clearInterval(surTimer); surTimer = null; } }
+function surSeek(ms) {
+  if (!AP || !sur.id) return;
+  ms = clamp(Math.round(ms), 0, Math.max(0, (sur.dur || 0) - 500));
+  AP.surahSeek({ ms: ms }).catch(function () { });
+  sur.pos = ms; lastSeek = Date.now(); lastCmd = Date.now(); paintSur();
 }
 function startQibla(b) {
   qiblaOn = true; heading = null; var hit = false, seen = false;
@@ -552,14 +687,42 @@ document.addEventListener('click', function (e) {
     case 'p-batt': if (AP) AP.openBatterySettings().catch(function () { }); break;
     case 'test': if (AP) AP.playNow({ prayer: p, title: tr('আজান পরীক্ষা', 'Adhan test'), text: 'Noor Namaz' }).catch(function () { }); break;
     case 'teststop': if (AP) AP.stop().catch(function () { }); break;
+    case 'testin': if (AP) { AP.scheduleTest({ sec: 60 }).catch(function () { }); toast(tr('১ মিনিট পরে আজান বাজবে। এখন ফোন লক করে রাখুন।', 'The adhan will play in 1 minute. Lock the phone now.')); } break;
+    case 'p-app': if (AP) AP.openAppSettings().catch(function () { }); break;
+    case 'adoff': S.ad[p] = { m: 'min', v: clamp(((S.ad[p] || {}).v || 0) + d, 0, 180) }; saveS(); reschedule(); render(); break;
+    case 'forb': S.forb[p] = clamp(S.forb[p] + d, 0, 60); saveS(); render(); break;
+    case 'startn': S.startNotify = !S.startNotify; saveS(); reschedule(); render(); break;
+    case 'surahplay':
+      if (!AP) break;
+      lastCmd = Date.now();
+      if (sur.id === v) { AP.surahToggle().catch(function () { }); sur.playing = !sur.playing; }
+      else { AP.surahPlay({ id: v }).catch(function () { }); sur = { id: v, playing: true, pos: 0, dur: 0 }; lastSeek = Date.now(); }
+      paintSur(); break;
+    case 'stg':
+      if (!AP) break;
+      if (sur.id) { lastCmd = Date.now(); AP.surahToggle().catch(function () { }); sur.playing = !sur.playing; paintSur(); }
+      else toast(tr('আগে একটা সূরা বেছে নিন', 'Choose a surah first'));
+      break;
+    case 'sk': surSeek((sur.pos || 0) + d); break;
+    case 'sstop': if (AP) { lastCmd = Date.now(); AP.surahStop().catch(function () { }); sur = { id: '', playing: false, pos: 0, dur: 0 }; paintSur(); } break;
     case 'tas': tasTap(); break;
     case 'tastarget': TAS.target = +v; TAS.count = 0; store.set('nn_tas', TAS); openOv('tasbih', true); break;
     case 'tasreset': TAS.count = 0; TAS.rounds = 0; store.set('nn_tas', TAS); openOv('tasbih', true); break;
   }
 });
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'sl') {
+    seeking = true;
+    var p1 = document.getElementById('sp1'); if (p1 && sur.dur) p1.textContent = fmtMS(e.target.value / 1000 * sur.dur);
+  }
+});
 document.addEventListener('change', function (e) {
   var el = e.target, c = el.getAttribute('data-ch'); if (!c) return;
-  if (c === 'city') S.loc = { mode: 'city', idx: +el.value };
+  var pp = el.getAttribute('data-p');
+  if (c === 'seek') { var ms = sur.dur ? el.value / 1000 * sur.dur : 0; seeking = false; surSeek(ms); return; }
+  if (c === 'admode') setAdMode(pp, el.value);
+  else if (c === 'adtime') S.ad[pp] = { m: 'time', v: el.value || '' };
+  else if (c === 'city') S.loc = { mode: 'city', idx: +el.value };
   else if (c === 'method') S.method = el.value;
   else if (c === 'pre') S.pre = +el.value;
   saveS(); reschedule(); render();
@@ -575,7 +738,7 @@ document.addEventListener('visibilitychange', function () {
   today = nowYMD(); lastDark = null; applyInsets(); refreshStatus(); reschedule(); if (!ovName) render();
 });
 
-var lastNext = '';
+var lastNext = '', lastForb = null;
 setInterval(function () {
   var t = nowYMD();
   if (key(t) !== key(today)) { today = t; calY = t.y; calM = t.m; sel = t; reschedule(); if (!ovName) render(); return; }
@@ -585,6 +748,9 @@ setInterval(function () {
   var info = nextInfo(), id = info.next.p + info.next.t, left = info.next.t - Date.now();
   if (lastNext && lastNext !== id) { lastNext = id; render(); return; }
   lastNext = id;
+  var fid = ''; forbidden(info.today).forEach(function (f) { if (Date.now() >= f.a && Date.now() < f.b) fid = f.id; });
+  if (lastForb !== null && lastForb !== fid) { lastForb = fid; render(); return; }
+  lastForb = fid;
   cd.textContent = fmtCD(left);
   var pg = document.getElementById('pg');
   if (pg) pg.style.width = Math.max(0, Math.min(100, (Date.now() - info.prev.t) / Math.max(1, info.next.t - info.prev.t) * 100)) + '%';

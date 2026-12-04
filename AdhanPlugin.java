@@ -91,6 +91,75 @@ public class AdhanPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void surahPlay(PluginCall call) {
+        try {
+            Intent i = new Intent(getContext(), SurahService.class);
+            i.setAction(SurahService.ACTION_PLAY);
+            i.putExtra("id", call.getString("id", ""));
+            ContextCompat.startForegroundService(getContext(), i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void surahCmd(String action, int ms) {
+        if (!SurahService.isActive()) return;
+        try {
+            Intent i = new Intent(getContext(), SurahService.class);
+            i.setAction(action);
+            i.putExtra("ms", ms);
+            getContext().startService(i);
+        } catch (Exception ignored) { }
+    }
+
+    @PluginMethod
+    public void surahToggle(PluginCall call) {
+        surahCmd(SurahService.ACTION_TOGGLE, 0);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void surahSeek(PluginCall call) {
+        Integer ms = call.getInt("ms", 0);
+        surahCmd(SurahService.ACTION_SEEK, ms == null ? 0 : ms);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void surahStop(PluginCall call) {
+        surahCmd(SurahService.ACTION_STOP, 0);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void surahState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("id", SurahService.curId());
+        o.put("playing", SurahService.isPlaying());
+        o.put("pos", SurahService.pos());
+        o.put("dur", SurahService.dur());
+        call.resolve(o);
+    }
+
+    /** Rings the adhan after a few seconds through the real alarm path, to test with the screen off. */
+    @PluginMethod
+    public void scheduleTest(PluginCall call) {
+        Integer sec = call.getInt("sec", 60);
+        AdhanScheduler.scheduleTest(getContext(), System.currentTimeMillis() + (sec == null ? 60 : sec) * 1000L);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+            getActivity().startActivity(i);
+        } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), AdhanService.class));
         call.resolve();

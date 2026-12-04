@@ -52,6 +52,7 @@ h2{font-size:15px;font-weight:600;margin:22px 2px 8px;color:var(--muted)}
 .hero .lb{font-size:14px;opacity:.8}
 .hero .pn{font-size:34px;font-weight:700;line-height:1.2}
 .hero .pt{font-size:18px;color:#E9C46A;margin-top:2px}
+.hero .hs{font-size:13px;opacity:.75}
 .hero .cd{font-size:40px;font-weight:300;letter-spacing:1px;margin-top:10px;font-variant-numeric:tabular-nums}
 .hero .cl{font-size:13px;opacity:.75}
 .bar{height:5px;border-radius:3px;background:rgba(246,239,217,.16);margin-top:14px;overflow:hidden}
@@ -59,15 +60,20 @@ h2{font-size:15px;font-weight:600;margin:22px 2px 8px;color:var(--muted)}
 
 /* prayer rows */
 .rows{padding:4px 6px}
-.row{display:flex;align-items:center;gap:10px;padding:11px 8px;border-radius:14px}
+.row{display:flex;align-items:center;gap:6px;padding:10px 6px;border-radius:14px}
 .row+.row{border-top:1px solid var(--line)}
 .row.now{background:var(--card2);border-top-color:transparent}
 .row.now+.row{border-top-color:transparent}
-.row .nm{flex:1;font-size:17px;font-weight:600}
-.row .tm{font-size:17px;font-variant-numeric:tabular-nums}
+.row .nm{flex:1;font-size:16px;font-weight:600;min-width:0}
+.row .tm{width:64px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.15}
+.row .tm small{display:block;font-size:10.5px;color:var(--muted)}
+.row.hdr{padding:2px 6px 0}
+.row.hdr .tm{font-size:11px;color:var(--gold);font-weight:600;white-space:nowrap}
+.row.hdr+.row{border-top:0}
+.hdr .bell{height:1px}
 .row.past .nm,.row.past .tm{opacity:.55}
 .row .nm small{display:block;font-size:12px;font-weight:400;color:var(--gold)}
-.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:transparent;flex:none}
+.chk{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:transparent;flex:none}
 .chk svg{width:16px;height:16px}
 .chk.on{background:var(--ok);border-color:var(--ok);color:#06261D}
 .chk.none{visibility:hidden}
@@ -105,9 +111,9 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 .step span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
 
 /* tiles */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px}
-.tile svg{width:30px;height:30px;color:var(--gold)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 2px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+.tile svg{width:28px;height:28px;color:var(--gold)}
 
 /* calendar */
 .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -190,3 +196,21 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 .clockrow b{font-size:22px;font-weight:600;color:var(--gold)}
 .dua .pr{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--card2);line-height:1.7}
 .dua .pr small{display:block;font-size:11px;color:var(--gold);margin-bottom:2px}
+
+.tbl td+td{text-align:right;font-variant-numeric:tabular-nums}
+.forb{background:rgba(242,166,90,.14);border:1px solid var(--warn);color:var(--warn);border-radius:14px;padding:8px 12px;margin-bottom:12px;font-weight:600;text-align:center}
+.adc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+.adc select{max-width:none}
+.adc input[type=time]{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;color:var(--text)}
+.player{padding:16px}
+.player .spt{font-size:19px;font-weight:700;text-align:center;margin-bottom:10px}
+.player input[type=range]{width:100%;accent-color:var(--gold);height:28px;margin:0}
+.ptm{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.pc{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:8px}
+.pc button{display:flex;align-items:center;justify-content:center;border-radius:50%}
+.pc .sk{width:52px;height:52px;background:var(--card2)}
+.pc .sk svg{width:30px;height:30px}
+.pc .pp{width:72px;height:72px;background:var(--gold);color:var(--onGold)}
+.pc .pp svg{width:36px;height:36px}
+.sur{display:flex;align-items:center;gap:10px}
+.sur.on{border-color:var(--gold)}

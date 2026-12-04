@@ -71,17 +71,31 @@ final class AdhanScheduler {
         } catch (Exception ignored) { }
     }
 
+    /**
+     * Alarm-clock alarms (the same kind a clock app uses) are not delayed by Doze, standby or most
+     * phone-maker battery savers, so the adhan fires on time even when the phone is asleep in a pocket.
+     */
     private static void setExact(Context c, AlarmManager am, long t, PendingIntent pi) {
         try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(t, Notifs.openAppPi(c)), pi);
-            } else {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
-            }
-        } catch (SecurityException e) {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(t, Notifs.openAppPi(c)), pi);
+        } catch (Exception e) {
             try {
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(t, Notifs.openAppPi(c)), pi);
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
             } catch (Exception ignored) { }
         }
+    }
+
+    /** One-off test alarm (not saved), used by the in-app "test in 1 minute" button. */
+    static void scheduleTest(Context c, long t) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        Intent i = base(c, "test");
+        i.putExtra("id", "test");
+        i.putExtra("prayer", "dhuhr");
+        i.putExtra("mode", "adhan");
+        i.putExtra("title", "আজান পরীক্ষা / Adhan test");
+        i.putExtra("text", "Noor Namaz");
+        PendingIntent pi = PendingIntent.getBroadcast(c, "test".hashCode(), i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        setExact(c, am, t, pi);
     }
 }
