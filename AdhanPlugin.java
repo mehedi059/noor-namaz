@@ -10,6 +10,13 @@ import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import android.view.View;
+import android.view.Window;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -43,6 +50,44 @@ public class AdhanPlugin extends Plugin {
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
+    }
+
+    /** Height of the status bar and navigation bar in CSS pixels, so the page can keep clear of them. */
+    @PluginMethod
+    public void insets(PluginCall call) {
+        JSObject o = new JSObject();
+        int top = 0, bottom = 0;
+        try {
+            View v = getActivity().getWindow().getDecorView();
+            WindowInsetsCompat w = ViewCompat.getRootWindowInsets(v);
+            if (w != null) {
+                Insets i = w.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                float d = getContext().getResources().getDisplayMetrics().density;
+                top = Math.round(i.top / d);
+                bottom = Math.round(i.bottom / d);
+            }
+        } catch (Exception ignored) { }
+        o.put("top", top);
+        o.put("bottom", bottom);
+        call.resolve(o);
+    }
+
+    /** Dark theme = light status bar icons; light theme = dark icons. */
+    @PluginMethod
+    public void setBars(final PluginCall call) {
+        final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", true));
+        getActivity().runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Window win = getActivity().getWindow();
+                    WindowInsetsControllerCompat c = WindowCompat.getInsetsController(win, win.getDecorView());
+                    c.setAppearanceLightStatusBars(!dark);
+                    c.setAppearanceLightNavigationBars(!dark);
+                } catch (Exception ignored) { }
+                call.resolve();
+            }
+        });
     }
 
     @PluginMethod

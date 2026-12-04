@@ -92,6 +92,11 @@ function fmtT(ms) {
   var t = new Date(ms + loc().tz * 3600000), h = t.getUTCHours(), m = t.getUTCMinutes(), h12 = h % 12 || 12;
   return S.lang === 'bn' ? n(h12) + ':' + n(pad(m)) + ' ' + period(h) : h12 + ':' + pad(m) + ' ' + (h < 12 ? 'AM' : 'PM');
 }
+function clockStr() {
+  var t = new Date(Date.now() + loc().tz * 3600000), h = t.getUTCHours(), h12 = h % 12 || 12;
+  var hms = n(h12) + ':' + n(pad(t.getUTCMinutes())) + ':' + n(pad(t.getUTCSeconds()));
+  return S.lang === 'bn' ? hms + ' ' + period(h) : hms + ' ' + (h < 12 ? 'AM' : 'PM');
+}
 function fmtCD(ms) {
   if (ms < 0) ms = 0; var s = Math.floor(ms / 1000);
   return n(pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60));
@@ -246,6 +251,7 @@ function renderHome() {
   return '<div class="top"><div><div class="loc">' + IC.pin + L.name + '</div>' +
     '<div class="dt">' + n(t0.d) + ' ' + L2(GM[t0.m - 1]) + ' ' + n(t0.y) + '</div><div class="hj">' + hjStr(h) + '</div></div>' +
     '<div class="muted sm" style="text-align:right">' + L2(WDF[dow(t0)]) + '</div></div>' +
+    '<div class="card clockrow"><span class="muted">' + tr('এখন সময়', 'Current time') + '</span><b class="num" id="clk">' + clockStr() + '</b></div>' +
     '<div class="hero"><div class="lb">' + tr('পরবর্তী ওয়াক্ত', 'Next prayer') + '</div>' +
     '<div class="pn">' + pname(nx.p, new Date(nx.t + L.tz * 3600000).getUTCDay() === 5) + '</div>' +
     '<div class="pt">' + fmtT(nx.t) + '</div><div class="cd" id="cd">' + fmtCD(nx.t - Date.now()) + '</div>' +
@@ -339,6 +345,19 @@ var DUAS = [
  ['ঘুম থেকে ওঠার দোয়া', 'On waking up', 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', 'সকল প্রশংসা আল্লাহর, যিনি মৃত্যুর (ঘুমের) পর আমাদের জীবিত করেছেন, আর তাঁর কাছেই ফিরে যেতে হবে।', 'All praise is for Allah who gave us life after causing us to die, and to Him is the resurrection.'],
  ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.']
 ];
+var PRON = [
+ 'আল্লা-হুম্মা রব্বা হা-যিহিদ দা‘ওয়াতিত তা-ম্মাহ, ওয়াস সালা-তিল কা-য়িমাহ, আ-তি মুহাম্মাদানিল ওয়াসীলাতা ওয়াল ফাযীলাহ, ওয়াব‘আছহু মাকা-মাম মাহমূদানিল্লাযী ওয়া‘আদতাহ।',
+ 'আল্লা-হুম্মাফতাহ লী আবওয়া-বা রাহমাতিক।',
+ 'আল্লা-হুম্মা ইন্নী আস’আলুকা মিন ফাযলিক।',
+ 'ওয়া বিসাওমি গাদিন নাওয়াইতু মিন শাহরি রামাযা-ন।',
+ 'যাহাবায যামাউ ওয়াবতাল্লাতিল ‘উরূকু ওয়া ছাবাতাল আজরু ইনশা-আল্লা-হ।',
+ 'বিসমিল্লা-হ।',
+ 'আলহামদু লিল্লা-হিল্লাযী আত‘আমানা ওয়া সাক্বা-না ওয়া জা‘আলানা মুসলিমীন।',
+ 'বিসমিল্লা-হি তাওয়াক্কালতু ‘আলাল্লা-হ, ওয়া লা হাওলা ওয়া লা কুওয়াতা ইল্লা বিল্লা-হ।',
+ 'আল্লা-হুম্মা বিসমিকা আমূতু ওয়া আহইয়া।',
+ 'আলহামদু লিল্লা-হিল্লাযী আহইয়া-না বা‘দা মা আমা-তানা ওয়া ইলাইহিন নুশূর।',
+ 'রব্বানা আ-তিনা ফিদ দুনইয়া হাসানাতাও ওয়া ফিল আ-খিরাতি হাসানাতাও ওয়া ক্বিনা ‘আযাবান না-র।'
+];
 function seg(k, v, opts) {
   return '<div class="seg">' + opts.map(function (o) { return '<button class="' + (v === o[0] ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
 }
@@ -405,8 +424,10 @@ function openOv(name, noPush) {
       '<div style="text-align:center"><button class="btn alt" data-act="tasreset">' + tr('রিসেট', 'Reset') + '</button></div>';
     el.innerHTML = html;
   } else if (name === 'dua') {
-    html = ovHead(tr('দোয়া', 'Duas')) + DUAS.map(function (d) {
-      return '<div class="card dua"><div class="t">' + L2([d[0], d[1]]) + '</div><div class="ar">' + d[2] + '</div><div class="muted" style="margin-top:4px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div></div>';
+    html = ovHead(tr('দোয়া', 'Duas')) + DUAS.map(function (d, di) {
+      return '<div class="card dua"><div class="t">' + L2([d[0], d[1]]) + '</div><div class="ar">' + d[2] + '</div>' +
+        '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + PRON[di] + '</div>' +
+        '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div></div>';
     }).join('');
     el.innerHTML = html;
   }
@@ -416,7 +437,7 @@ function openOv(name, noPush) {
 function closeOv(fromPop) {
   if (!ovName) return;
   stopQibla(); ovName = null; document.getElementById('ov').hidden = true;
-  if (!fromPop) { try { history.back(); } catch (e) { } }
+  if (!fromPop) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } }
   render();
 }
 function startQibla(b) {
@@ -448,10 +469,25 @@ function stopQibla() {
 }
 
 /* ---------- render + events ---------- */
+function applyInsets() {
+  if (!AP || !AP.insets) return;
+  AP.insets().then(function (r) {
+    var st = document.documentElement.style;
+    st.setProperty('--sat', r.top + 'px'); st.setProperty('--sab', r.bottom + 'px');
+  }).catch(function () { });
+}
+var lastDark = null;
+function applyBars() {
+  if (!AP || !AP.setBars) return;
+  var dark = S.theme === 'dark' || (S.theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  if (dark === lastDark) return; lastDark = dark;
+  AP.setBars({ dark: dark }).catch(function () { });
+}
 function applyTheme() {
   var r = document.documentElement;
   if (S.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.theme);
   r.lang = S.lang === 'bn' ? 'bn' : 'en';
+  applyBars();
 }
 function renderNav() {
   var items = [['home', IC.home, tr('আজ', 'Today')], ['cal', IC.cal, tr('ক্যালেন্ডার', 'Calendar')], ['track', IC.chart, tr('ট্র্যাকার', 'Tracker')], ['more', IC.more, tr('আরও', 'More')]];
@@ -462,7 +498,15 @@ function render() {
   m.innerHTML = tab === 'home' ? renderHome() : tab === 'cal' ? renderCal() : tab === 'track' ? renderTrack() : renderMore();
   m.scrollTop = sc; renderNav(); applyTheme();
 }
-function setTab(t) { tab = t; render(); document.getElementById('main').scrollTop = 0; }
+var tabPushed = false, skipPop = false;
+function setTab(t) {
+  if (t === 'home') {
+    if (tabPushed) { history.back(); return; }
+    tab = 'home'; render(); return;
+  }
+  if (!tabPushed) { try { history.pushState({ t: 1 }, ''); tabPushed = true; } catch (e) { } }
+  tab = t; render(); document.getElementById('main').scrollTop = 0;
+}
 function useGps() {
   if (!navigator.geolocation) { toast(tr('এই ফোনে লোকেশন সুবিধা নেই', 'Location is not available')); return; }
   toast(tr('লোকেশন খোঁজা হচ্ছে…', 'Finding your location…'));
@@ -530,10 +574,14 @@ document.addEventListener('change', function (e) {
   else if (c === 'pre') S.pre = +el.value;
   saveS(); reschedule(); render();
 });
-window.addEventListener('popstate', function () { if (ovName) closeOv(true); });
+window.addEventListener('popstate', function () {
+  if (skipPop) { skipPop = false; return; }
+  if (ovName) { closeOv(true); return; }
+  if (tabPushed) { tabPushed = false; tab = 'home'; render(); }
+});
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
-  today = nowYMD(); refreshStatus(); reschedule(); if (!ovName) render();
+  today = nowYMD(); lastDark = null; applyInsets(); refreshStatus(); reschedule(); if (!ovName) render();
 });
 
 var lastNext = '';
@@ -541,6 +589,7 @@ setInterval(function () {
   var t = nowYMD();
   if (key(t) !== key(today)) { today = t; calY = t.y; calM = t.m; sel = t; reschedule(); if (!ovName) render(); return; }
   if (ovName || tab !== 'home') return;
+  var ck = document.getElementById('clk'); if (ck) ck.textContent = clockStr();
   var cd = document.getElementById('cd'); if (!cd) return;
   var info = nextInfo(), id = info.next.p + info.next.t, left = info.next.t - Date.now();
   if (lastNext && lastNext !== id) { lastNext = id; render(); return; }
@@ -551,4 +600,6 @@ setInterval(function () {
 }, 1000);
 
 applyTheme(); render(); refreshStatus(); reschedule();
+applyInsets(); setTimeout(applyInsets, 400); setTimeout(applyInsets, 1500);
+window.addEventListener('resize', applyInsets);
 })();
