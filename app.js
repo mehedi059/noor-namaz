@@ -432,12 +432,10 @@ function openOv(name, noPush) {
     el.innerHTML = html;
   }
   el.hidden = false; el.scrollTop = 0;
-  if (!noPush) { try { history.pushState({ ov: 1 }, ''); } catch (e) { } }
 }
-function closeOv(fromPop) {
+function closeOv() {
   if (!ovName) return;
   stopQibla(); ovName = null; document.getElementById('ov').hidden = true;
-  if (!fromPop) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } }
   render();
 }
 function startQibla(b) {
@@ -498,15 +496,7 @@ function render() {
   m.innerHTML = tab === 'home' ? renderHome() : tab === 'cal' ? renderCal() : tab === 'track' ? renderTrack() : renderMore();
   m.scrollTop = sc; renderNav(); applyTheme();
 }
-var tabPushed = false, skipPop = false;
-function setTab(t) {
-  if (t === 'home') {
-    if (tabPushed) { history.back(); return; }
-    tab = 'home'; render(); return;
-  }
-  if (!tabPushed) { try { history.pushState({ t: 1 }, ''); tabPushed = true; } catch (e) { } }
-  tab = t; render(); document.getElementById('main').scrollTop = 0;
-}
+function setTab(t) { tab = t; render(); document.getElementById('main').scrollTop = 0; }
 function useGps() {
   if (!navigator.geolocation) { toast(tr('এই ফোনে লোকেশন সুবিধা নেই', 'Location is not available')); return; }
   toast(tr('লোকেশন খোঁজা হচ্ছে…', 'Finding your location…'));
@@ -574,11 +564,12 @@ document.addEventListener('change', function (e) {
   else if (c === 'pre') S.pre = +el.value;
   saveS(); reschedule(); render();
 });
-window.addEventListener('popstate', function () {
-  if (skipPop) { skipPop = false; return; }
-  if (ovName) { closeOv(true); return; }
-  if (tabPushed) { tabPushed = false; tab = 'home'; render(); }
-});
+/* Called by the Android back button (see MainActivity.java). Returns true when the app handled it. */
+window.__nnBack = function () {
+  if (ovName) { closeOv(); return true; }
+  if (tab !== 'home') { setTab('home'); return true; }
+  return false;
+};
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
   today = nowYMD(); lastDark = null; applyInsets(); refreshStatus(); reschedule(); if (!ovName) render();
