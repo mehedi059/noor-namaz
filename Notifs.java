@@ -59,6 +59,15 @@ final class Notifs {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** Opens the app and also stops the adhan that is playing (used when the adhan notification is tapped). */
+    static PendingIntent openAppStopPi(Context c) {
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (i == null) i = new Intent();
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        i.putExtra("stop_adhan", true);
+        return PendingIntent.getActivity(c, 2, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     static void show(Context c, String channel, int id, String title, String text) {
         try {
             ensureChannels(c);

@@ -4,9 +4,10 @@ A free, ad-free, fully offline prayer times app for Android. It plays a real hum
 
 ## Features
 - Accurate prayer times for your GPS location or any of the 64 districts of Bangladesh (calculated on the phone, no internet needed)
-- Waqt start and adhan shown separately for every prayer. The adhan time is automatic (a typical delay after the waqt starts, adjusted by season so it never gets too close to the end of the waqt). Optionally set minutes-after or a fixed mosque time per prayer
+- Waqt start and adhan shown separately for every prayer. The adhan time is automatic (a typical delay after the waqt starts, adjusted by season so it never gets too close to the end of the waqt). For each prayer you can choose "Match my mosque" (enter today's mosque adhan time once; the app keeps the same delay after the waqt start, so it moves along every day) or "Same time daily"
 - Prohibited prayer times (after sunrise, midday, before sunset) with minute adjustments, and a warning while one is active
 - Adhan with your own MP3 files: a separate adhan for Fajr and another for the other prayers
+- A Stop button on every screen while the adhan plays, plus Stop in the notification (tapping the notification also stops it)
 - Per-prayer choice: adhan, notification only, or off. Optional reminder before each prayer
 - Surah player (Yasin and Ar-Rahman): play, pause, seek anywhere, skip 10 seconds, keeps playing with the screen off; the adhan pauses it automatically
 - Next-prayer countdown, Sehri/Iftar times, Tahajjud time

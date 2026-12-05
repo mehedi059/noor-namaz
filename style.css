@@ -214,3 +214,12 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 .pc .pp svg{width:36px;height:36px}
 .sur{display:flex;align-items:center;gap:10px}
 .sur.on{border-color:var(--gold)}
+
+/* keeps scrolled content from showing under the status bar */
+#sbar{position:fixed;top:0;left:0;right:0;height:var(--sat);background:var(--bg);z-index:25}
+/* shown while the adhan is playing */
+#adhanbar{position:fixed;left:0;right:0;top:var(--sat);z-index:30;max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 16px;background:var(--warn);color:#2B1500;font-weight:600}
+#adhanbar[hidden]{display:none}
+#adhanbar button{background:#2B1500;color:#fff;border-radius:12px;padding:6px 16px;font-weight:600}
+html.adh #main{padding-top:calc(62px + var(--sat))}
+.adc input[type=time]{min-width:110px}

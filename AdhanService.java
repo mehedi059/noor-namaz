@@ -18,6 +18,11 @@ public class AdhanService extends Service {
     static final String ACTION_STOP = "com.mehedi.noornamaz.STOP";
     static final int NOTIF_ID = 4101;
     private MediaPlayer mp;
+    private static volatile boolean sPlaying = false;
+
+    static boolean isPlaying() {
+        return sPlaying;
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -52,7 +57,7 @@ public class AdhanService extends Service {
                 .setOngoing(true)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(Notifs.openAppPi(this))
+                .setContentIntent(Notifs.openAppStopPi(this))
                 .addAction(0, "থামান / Stop", stopPi)
                 .build();
         try {
@@ -87,12 +92,14 @@ public class AdhanService extends Service {
             });
             mp.prepare();
             mp.start();
+            sPlaying = true;
         } catch (Exception e) {
             stopAll();
         }
     }
 
     private void stopPlayer() {
+        sPlaying = false;
         if (mp != null) {
             try {
                 if (mp.isPlaying()) mp.stop();

@@ -152,15 +152,19 @@ var AEND = { fajr: 'sunrise', dhuhr: 'asr', asr: 'maghrib', maghrib: 'isha' };
 var AMARGIN = { fajr: 30, dhuhr: 60, asr: 45, maghrib: 20 };            // keep the adhan this far before the waqt ends
 function adhanOf(p, tm, o) {
   var st = tm[p]; if (st == null) return null;
-  var c = S.ad[p] || {};
-  if (c.m === 'min') return st + clamp(+c.v || 0, 0, 180) * 60000;
-  if (c.m === 'time' && /^\d{1,2}:\d{2}$/.test(c.v || '')) {
+  var c = S.ad[p] || {}, t;
+  if (c.m === 'mosque' || c.m === 'min') {
+    // set once from the mosque's time: always "N minutes after the waqt starts", so it moves with the waqt every day
+    t = st + clamp(+c.v || 0, 0, 180) * 60000;
+  } else if (c.m === 'time' && /^\d{1,2}:\d{2}$/.test(c.v || '')) {
     var hh = c.v.split(':');
-    return Math.round(Date.UTC(o.y, o.m - 1, o.d) + (+hh[0] * 60 + +hh[1]) * 60000 - loc().tz * 3600000);
+    t = Date.UTC(o.y, o.m - 1, o.d) + (+hh[0] * 60 + +hh[1]) * 60000 - loc().tz * 3600000;
+  } else {
+    t = st + AUTO[p] * 60000;
+    var e = AEND[p] ? tm[AEND[p]] : null;
+    if (e != null) { var lim = e - AMARGIN[p] * 60000; if (t > lim) t = Math.max(st, lim); }
   }
-  var t = st + AUTO[p] * 60000, e = AEND[p] ? tm[AEND[p]] : null;
-  if (e != null) { var lim = e - AMARGIN[p] * 60000; if (t > lim) t = Math.max(st, lim); }
-  return Math.round(t);
+  return Math.round(Math.max(t, st));   // the adhan is never before the waqt starts
 }
 function forbidden(tm) {
   var f = S.forb, out = [];
@@ -169,12 +173,22 @@ function forbidden(tm) {
   if (typeof tm.maghrib === 'number') out.push({ id: 'ss', name: tr('সূর্যাস্তের আগে', 'Before sunset'), a: tm.maghrib - f.ss * 60000, b: tm.maghrib });
   return out;
 }
+function hhmm(ms) { var d = new Date(ms + loc().tz * 3600000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
 function setAdMode(p, m) {
   var t0 = nowYMD(), tm = timesOf(t0), cur = adhanOf(p, tm, t0);
   if (cur == null) return;
-  if (m === 'min') S.ad[p] = { m: 'min', v: Math.max(0, Math.round((cur - tm[p]) / 60000)) };
-  else if (m === 'time') { var d = new Date(cur + loc().tz * 3600000); S.ad[p] = { m: 'time', v: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) }; }
+  if (m === 'mosque') S.ad[p] = { m: 'mosque', v: Math.max(0, Math.round((cur - tm[p]) / 60000)) };
+  else if (m === 'time') S.ad[p] = { m: 'time', v: hhmm(cur) };
   else S.ad[p] = { m: 'auto' };
+}
+/** The user typed today's mosque adhan time: remember how many minutes after the waqt start it is. */
+function setMosqueTime(p, v) {
+  var t0 = nowYMD(), tm = timesOf(t0);
+  if (!/^\d{1,2}:\d{2}$/.test(v || '') || tm[p] == null) return;
+  var hh = v.split(':'), ms = Date.UTC(t0.y, t0.m - 1, t0.d) + (+hh[0] * 60 + +hh[1]) * 60000 - loc().tz * 3600000;
+  var off = Math.round((ms - tm[p]) / 60000);
+  if (off < 0) { off = 0; toast(tr('আজান ওয়াক্ত শুরুর আগে হতে পারে না, তাই ওয়াক্ত শুরুর সময় বসানো হলো', 'The adhan cannot be before the waqt starts, so the waqt start time was used')); }
+  S.ad[p] = { m: 'mosque', v: Math.min(off, 180) };
 }
 
 /* ---------- prayer logic ---------- */
@@ -430,12 +444,18 @@ function stepper(act, p, val, unit, nosign) {
   return '<span class="step"><button data-act="' + act + '" data-p="' + p + '" data-d="-1">−</button><span>' + (!nosign && val > 0 ? '+' : '') + n(val) + (unit || '') + '</span><button data-act="' + act + '" data-p="' + p + '" data-d="1">+</button></span>';
 }
 function adRow(p) {
-  var c = S.ad[p] || { m: 'auto' }, t0 = nowYMD(), tm = timesOf(t0), cur = adhanOf(p, tm, t0), ctl = '';
-  var sel = '<select data-ch="admode" data-p="' + p + '">' + [['auto', tr('অটো', 'Auto')], ['min', tr('মিনিট পরে', 'Minutes after')], ['time', tr('নির্দিষ্ট সময়', 'Fixed time')]].map(function (o) {
-    return '<option value="' + o[0] + '"' + (c.m === o[0] || (!c.m && o[0] === 'auto') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
-  if (c.m === 'min') ctl = '<span class="step"><button data-act="adoff" data-p="' + p + '" data-d="-5">−</button><span>' + n(c.v) + tr(' মি.', ' min') + '</span><button data-act="adoff" data-p="' + p + '" data-d="5">+</button></span>';
-  else if (c.m === 'time') ctl = '<input type="time" data-ch="adtime" data-p="' + p + '" value="' + esc(c.v || '') + '">';
-  return '<div class="fld"><span class="l">' + L2(PN[p]) + '<small>' + tr('আজকের আজান ', "Today's adhan ") + fmtT(cur) + '</small></span><span class="adc">' + sel + ctl + '</span></div>';
+  var c = S.ad[p] || { m: 'auto' }, m = c.m === 'min' ? 'mosque' : (c.m || 'auto');
+  var t0 = nowYMD(), tm = timesOf(t0), cur = adhanOf(p, tm, t0), ctl = '', note = '';
+  var sel = '<select data-ch="admode" data-p="' + p + '">' + [['auto', tr('অটো', 'Auto')], ['mosque', tr('মসজিদ অনুযায়ী', 'Match my mosque')], ['time', tr('রোজ একই সময়', 'Same time daily')]].map(function (o) {
+    return '<option value="' + o[0] + '"' + (m === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  if (m === 'mosque') {
+    ctl = '<input type="time" data-ch="admtime" data-p="' + p + '" value="' + hhmm(cur) + '">';
+    note = '<br>' + tr('আজকের মসজিদের সময় দিন। প্রতিদিন ওয়াক্ত শুরুর ' + n(c.v || 0) + ' মিনিট পরে ধরবে।', "Enter today's mosque time. Every day it follows the waqt: " + (c.v || 0) + ' min after it starts.');
+  } else if (m === 'time') {
+    ctl = '<input type="time" data-ch="adtime" data-p="' + p + '" value="' + esc(c.v || '') + '">';
+    note = '<br>' + tr('প্রতিদিন এই একই সময়ে বাজবে।', 'Plays at this time every day.');
+  }
+  return '<div class="fld"><span class="l">' + L2(PN[p]) + '<small>' + tr('আজকের আজান ', "Today's adhan ") + fmtT(cur) + note + '</small></span><span class="adc">' + sel + ctl + '</span></div>';
 }
 function renderMore() {
   var i, cityOpts = '<optgroup label="' + tr('বাংলাদেশ', 'Bangladesh') + '">', gpsSel = S.loc.mode === 'gps';
@@ -470,7 +490,7 @@ function renderMore() {
     '<div class="fld"><span class="l">' + tr('হিজরি তারিখ সমন্বয়', 'Hijri date adjustment') + '<small>' + tr('সৌদি (উম্মুল কুরা) হিসাব ধরে। বাংলাদেশে চাঁদ সাধারণত ১ দিন পরে দেখা যায়, তাই ডিফল্ট −১।', 'Based on Umm al-Qura. Bangladesh usually sights the moon a day later, so the default is −1.') + '</small></span>' + stepper('hoff', 'h', S.hijriOffset, tr(' দিন', ' d')) + '</div></div>' +
     '<h2>' + tr('আজান ও রিমাইন্ডার', 'Adhan and reminders') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('ওয়াক্তের আগে রিমাইন্ডার', 'Reminder before prayer') + '</span><select data-ch="pre">' + preOpts + '</select></div>' + test +
     '<div class="muted sm" style="margin-top:6px">' + tr('প্রতিটি ওয়াক্তের আজান চালু বা বন্ধ করতে হোম পেজের ঘণ্টা আইকনে চাপ দিন।', 'Switch each prayer between adhan, notification and off using the bell on the Home screen.') + '</div></div>' + perms +
-    '<h2>' + tr('আজানের সময়', 'Adhan time') + '</h2><div class="card"><div class="muted sm" style="margin-bottom:4px">' + tr('আজান ওয়াক্ত শুরুর কিছু পরে হয়। ‘অটো’ রাখলে অ্যাপ নিজেই সময় ঠিক করে নেয়। আপনার মসজিদের সময়ের সাথে মিলাতে চাইলে বদলাতে পারেন।', 'The adhan is usually some time after the waqt starts. Keep Auto and the app decides. Change it only to match your mosque.') + '</div>' +
+    '<h2>' + tr('আজানের সময়', 'Adhan time') + '</h2><div class="card"><div class="muted sm" style="margin-bottom:4px">' + tr('আজান ওয়াক্ত শুরুর কিছু পরে হয়। ‘অটো’ রাখলে অ্যাপ নিজেই ঠিক করে। মসজিদের সাথে মেলাতে ‘মসজিদ অনুযায়ী’ বেছে আজকের মসজিদের আজানের সময় দিন, এরপর ওয়াক্তের সাথে সাথে সময় নিজে সরবে। ‘রোজ একই সময়’ বেছে নিলে সব দিন একই সময় থাকবে।', 'The adhan is usually some time after the waqt starts. Keep Auto and the app decides. To match your mosque pick Match my mosque and enter its adhan time for today; after that it moves with the waqt by itself. Same time daily keeps one clock time every day.') + '</div>' +
     FIVE.map(adRow).join('') +
     '<div class="fld"><span class="l">' + tr('ওয়াক্ত শুরুতেও নোটিফিকেশন', 'Also notify when the waqt starts') + '</span><button class="sw' + (S.startNotify ? ' on' : '') + '" data-act="startn"></button></div></div>' +
     '<h2>' + tr('নিষিদ্ধ সময় (মিনিট)', 'Prohibited times (minutes)') + '</h2><div class="card">' +
@@ -705,6 +725,7 @@ document.addEventListener('click', function (e) {
       break;
     case 'sk': surSeek((sur.pos || 0) + d); break;
     case 'sstop': if (AP) { lastCmd = Date.now(); AP.surahStop().catch(function () { }); sur = { id: '', playing: false, pos: 0, dur: 0 }; paintSur(); } break;
+    case 'adhanstop': if (AP) { AP.stop().catch(function () { }); adhanOn = false; paintAdhanBar(); toast(tr('আজান বন্ধ করা হয়েছে', 'Adhan stopped')); } break;
     case 'tas': tasTap(); break;
     case 'tastarget': TAS.target = +v; TAS.count = 0; store.set('nn_tas', TAS); openOv('tasbih', true); break;
     case 'tasreset': TAS.count = 0; TAS.rounds = 0; store.set('nn_tas', TAS); openOv('tasbih', true); break;
@@ -721,6 +742,7 @@ document.addEventListener('change', function (e) {
   var pp = el.getAttribute('data-p');
   if (c === 'seek') { var ms = sur.dur ? el.value / 1000 * sur.dur : 0; seeking = false; surSeek(ms); return; }
   if (c === 'admode') setAdMode(pp, el.value);
+  else if (c === 'admtime') setMosqueTime(pp, el.value);
   else if (c === 'adtime') S.ad[pp] = { m: 'time', v: el.value || '' };
   else if (c === 'city') S.loc = { mode: 'city', idx: +el.value };
   else if (c === 'method') S.method = el.value;
@@ -738,6 +760,18 @@ document.addEventListener('visibilitychange', function () {
   today = nowYMD(); lastDark = null; applyInsets(); refreshStatus(); reschedule(); if (!ovName) render();
 });
 
+var adhanOn = false;
+function paintAdhanBar() {
+  var b = document.getElementById('adhanbar'); if (!b) return;
+  b.hidden = !adhanOn;
+  document.documentElement.className = adhanOn ? 'adh' : '';
+  if (adhanOn) b.innerHTML = '<span>' + tr('আজান চলছে', 'The adhan is playing') + '</span><button data-act="adhanstop">' + tr('বন্ধ করুন', 'Stop') + '</button>';
+}
+function adhanPoll() {
+  if (!AP || !AP.adhanState) return;
+  AP.adhanState().then(function (r) { var on = !!r.playing; if (on !== adhanOn) { adhanOn = on; paintAdhanBar(); } }).catch(function () { });
+}
+setInterval(adhanPoll, 1000);
 var lastNext = '', lastForb = null;
 setInterval(function () {
   var t = nowYMD();

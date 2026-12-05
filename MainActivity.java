@@ -1,5 +1,6 @@
 package com.mehedi.noornamaz;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.ValueCallback;
 import androidx.activity.OnBackPressedCallback;
@@ -39,6 +40,23 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCb);
+        handleStopIntent(getIntent());
+    }
+
+    /** Tapping the adhan notification opens the app and stops the adhan. */
+    private void handleStopIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra("stop_adhan", false)) {
+            try {
+                stopService(new Intent(this, AdhanService.class));
+            } catch (Exception ignored) { }
+            intent.removeExtra("stop_adhan");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleStopIntent(intent);
     }
 
     @Override

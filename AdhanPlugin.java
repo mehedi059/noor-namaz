@@ -160,6 +160,13 @@ public class AdhanPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void adhanState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("playing", AdhanService.isPlaying());
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), AdhanService.class));
         call.resolve();
