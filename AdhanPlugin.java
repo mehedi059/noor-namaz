@@ -96,6 +96,7 @@ public class AdhanPlugin extends Plugin {
             Intent i = new Intent(getContext(), SurahService.class);
             i.setAction(SurahService.ACTION_PLAY);
             i.putExtra("id", call.getString("id", ""));
+            i.putExtra("title", call.getString("title", ""));
             ContextCompat.startForegroundService(getContext(), i);
             call.resolve();
         } catch (Exception e) {

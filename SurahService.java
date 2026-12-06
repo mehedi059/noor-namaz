@@ -25,6 +25,7 @@ public class SurahService extends Service implements AudioManager.OnAudioFocusCh
 
     private static MediaPlayer sMp;
     private static String sId = "";
+    private static String sTitle = "";
     private static volatile boolean sActive = false;
     private AudioManager audio;
 
@@ -69,6 +70,7 @@ public class SurahService extends Service implements AudioManager.OnAudioFocusCh
     public int onStartCommand(Intent intent, int flags, int startId) {
         String a = intent == null ? null : intent.getAction();
         if (ACTION_PLAY.equals(a)) {
+            sTitle = intent.getStringExtra("title");
             startPlayback(intent.getStringExtra("id"));
         } else if (sMp == null) {
             stopSelf();
@@ -87,6 +89,7 @@ public class SurahService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     private String titleFor(String id) {
+        if (sTitle != null && !sTitle.isEmpty()) return sTitle;
         if ("yaseen".equals(id)) return "সূরা ইয়াসিন / Surah Yasin";
         if ("arrahman".equals(id)) return "সূরা আর রহমান / Surah Ar-Rahman";
         return "Noor Namaz";
@@ -119,7 +122,7 @@ public class SurahService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     private void startPlayback(String requested) {
-        String id = requested == null ? "" : requested.replaceAll("[^a-z]", "");
+        String id = requested == null ? "" : requested.replaceAll("[^a-z0-9_]", "");
         Notifs.ensureChannels(this);
         sId = id;
         // Enter the foreground straight away (required after startForegroundService).
@@ -221,6 +224,7 @@ public class SurahService extends Service implements AudioManager.OnAudioFocusCh
     private void stopAll() {
         releasePlayer();
         sId = "";
+        sTitle = "";
         sActive = false;
         try {
             if (audio != null) audio.abandonAudioFocus(this);

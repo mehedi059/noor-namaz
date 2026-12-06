@@ -3,7 +3,7 @@
 'use strict';
 var NC = window.NC;
 var AP = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdhanPlugin) || null;
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 
 /* ---------- storage ---------- */
 var store = {
@@ -537,7 +537,7 @@ function openOv(name, noPush) {
         '<div class="pc"><button class="sk" data-act="sk" data-d="-10000" aria-label="-10s">' + IC.back10 + '</button><button class="pp" id="spp" data-act="stg" aria-label="play">' + IC.play + '</button><button class="sk" data-act="sk" data-d="10000" aria-label="+10s">' + IC.fwd10 + '</button></div>' +
         '<div style="text-align:center;margin-top:10px"><button class="btn alt sm" data-act="sstop">' + tr('বন্ধ করুন', 'Stop') + '</button></div></div>' +
         SURAHS.map(function (s) {
-          return '<div class="card sur" data-id="' + s.id + '"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr('প্রায় ' + n(s.min) + ' মিনিট', 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div>';
+          return '<div class="card sur" data-id="' + s.id + '"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr(s.min <= 2 ? 'প্রায় ২ মিনিটের কম' : 'প্রায় ' + n(s.min) + ' মিনিট', s.min <= 2 ? 'Under 2 minutes' : 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div>';
         }).join('') +
         '<div class="muted sm" style="text-align:center">' + tr('স্ক্রিন বন্ধ করলেও চলবে। স্লাইডার টেনে যেকোনো জায়গা থেকে শুনতে পারবেন।', 'Keeps playing with the screen off. Drag the slider to start from anywhere.') + '</div>';
       startSurPoll();
@@ -558,8 +558,13 @@ function closeOv() {
   render();
 }
 var SURAHS = [
+  { id: 'ayatulkursi', bn: 'আয়াতুল কুরসি', en: 'Ayat al-Kursi', min: 2 },
+  { id: 'tinkul', bn: 'তিন কুল', en: 'The Three Quls', min: 2 },
   { id: 'yaseen', bn: 'সূরা ইয়াসিন', en: 'Surah Yasin', min: 42 },
-  { id: 'arrahman', bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 }
+  { id: 'arrahman', bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 },
+  { id: 'waqiah', bn: 'সূরা ওয়াকিয়াহ', en: "Surah Al-Waqi'ah", min: 18 },
+  { id: 'mulk', bn: 'সূরা মুলক', en: 'Surah Al-Mulk', min: 15 },
+  { id: 'hashr', bn: 'হাশরের শেষ ৩ আয়াত', en: 'Last 3 ayat of Al-Hashr', min: 2 }
 ];
 var sur = { id: '', playing: false, pos: 0, dur: 0 }, surTimer = null, seeking = false, lastSeek = 0, lastCmd = 0;
 function sName(id) { for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].id === id) return L2([SURAHS[i].bn, SURAHS[i].en]); return ''; }
@@ -716,7 +721,7 @@ document.addEventListener('click', function (e) {
       if (!AP) break;
       lastCmd = Date.now();
       if (sur.id === v) { AP.surahToggle().catch(function () { }); sur.playing = !sur.playing; }
-      else { AP.surahPlay({ id: v }).catch(function () { }); sur = { id: v, playing: true, pos: 0, dur: 0 }; lastSeek = Date.now(); }
+      else { AP.surahPlay({ id: v, title: sName(v) }).catch(function () { }); sur = { id: v, playing: true, pos: 0, dur: 0 }; lastSeek = Date.now(); }
       paintSur(); break;
     case 'stg':
       if (!AP) break;
