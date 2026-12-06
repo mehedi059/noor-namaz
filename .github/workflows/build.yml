@@ -14,6 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Signing secrets are missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # a version code that always goes up, so every new APK installs over the old one
+          echo "VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.2.${{ github.run_number }}" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -25,7 +40,7 @@ jobs:
 
       - uses: actions/setup-python@v6
         with:
-          python-version: 3.x
+          python-version: "3.x"
 
       - uses: gradle/actions/setup-gradle@v6
 
@@ -49,9 +64,34 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          if ./gradlew assembleRelease --no-daemon; then
+            echo "BUILD_KIND=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Release build failed, falling back to the debug build"
+            ./gradlew assembleDebug --no-daemon
+            echo "BUILD_KIND=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Sign APK with the fixed key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          IN=$(ls android/app/build/outputs/apk/$BUILD_KIND/*.apk | head -1)
+          echo "Signing $IN ($BUILD_KIND build)"
+          "$BT/zipalign" -p -f 4 "$IN" aligned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out Noor-Namaz.apk aligned.apk
+          "$BT/apksigner" verify --print-certs Noor-Namaz.apk
+          rm -f "$RUNNER_TEMP/release.keystore"
 
       - uses: actions/upload-artifact@v7
         with:
           name: Noor-Namaz-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Noor-Namaz.apk
