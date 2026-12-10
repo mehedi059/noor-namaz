@@ -15,7 +15,8 @@ var DEF = {
   adj: { fajr: 0, sunrise: 0, dhuhr: 1, asr: 0, maghrib: 1, isha: 0 },
   modes: { fajr: 'adhan', sunrise: 'off', dhuhr: 'adhan', asr: 'adhan', maghrib: 'adhan', isha: 'adhan' },
   pre: 0, hijriOffset: -1,
-  ad: {}, startNotify: false, forb: { sr: 15, zw: 6, ss: 15 }
+  ad: {}, startNotify: false, forb: { sr: 15, zw: 6, ss: 15 },
+  updCheck: true, skipVer: 0
 };
 var S = store.get('nn_s', null) || {};
 (function () { for (var k in DEF) if (S[k] === undefined) S[k] = DEF[k];
@@ -383,6 +384,177 @@ function streak() {
   }
   return c;
 }
+/* ---------- FASTING: farz / nafl / qaza, Ramadan range, optional period tracking ---------- */
+var FS = store.get('nn_fs', null);
+if (!FS) {
+  FS = { days: {}, ram: {}, qazaPrev: 0, period: [], periodOn: false };
+  for (var ofk in FAST) if (FAST[ofk]) FS.days[ofk] = 'nafl';     // older single ticks become nafl
+  store.set('nn_fs', FS);
+}
+FS.days = FS.days || {}; FS.ram = FS.ram || {}; FS.period = FS.period || [];
+var fm = { y: today.y, m: today.m };
+function saveFS() { store.set('nn_fs', FS); }
+function pk(k) { var p = k.split('-'); return { y: +p[0], m: +p[1], d: +p[2] }; }
+function dayDiff(a, b) { return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000); }
+function fastForbidden(o) { var h = hij(o); return (h.m === 10 && h.d === 1) || (h.m === 12 && h.d >= 10 && h.d <= 13); }
+function ramList() {
+  var out = [], hy;
+  for (hy in FS.ram) out.push({ hy: hy, s: FS.ram[hy].start, e: FS.ram[hy].end || '' });
+  out.sort(function (a, b) { return a.s < b.s ? -1 : 1; });
+  return out;
+}
+function ramEnd(r) {
+  if (r.e) return r.e;
+  var s = pk(r.s), lim = 29, i;
+  for (i = 20; i <= 30; i++) { var h = hij(addDays(s, i)); if (h.m === 10 && h.d === 1) { lim = i - 1; break; } }
+  return key(addDays(s, Math.min(lim, 29)));
+}
+function ramOf(k) { var L = ramList(), i; for (i = 0; i < L.length; i++) if (k >= L[i].s && k <= ramEnd(L[i])) return L[i]; return null; }
+function inPeriod(k) {
+  if (!FS.periodOn) return false;
+  var i, t = key(nowYMD());
+  for (i = 0; i < FS.period.length; i++) { var p = FS.period[i], e = p.e || t; if (k >= p.s && k <= e) return true; }
+  return false;
+}
+function fastKind(k) {
+  var r = ramOf(k), t = key(nowYMD()), v = FS.days[k];
+  if (r) { if (k > t) return 'farzf'; if (inPeriod(k)) return 'period'; if (v === 'miss') return 'miss'; return 'farz'; }
+  if (inPeriod(k)) return 'period';
+  return v === 'nafl' || v === 'qaza' ? v : '';
+}
+function ramStats(r) {
+  var t = key(nowYMD()), end = ramEnd(r), last = end < t ? end : t, s = pk(r.s), cnt = Math.max(0, dayDiff(s, pk(last)) + 1), fasted = 0, missed = 0, broken = [], i;
+  for (i = 0; i < cnt; i++) {
+    var k = key(addDays(s, i));
+    if (inPeriod(k)) { missed++; broken.push(i + 1); }
+    else if (FS.days[k] === 'miss') missed++;
+    else fasted++;
+  }
+  return { fasted: fasted, missed: missed, days: cnt, total: dayDiff(s, pk(end)) + 1, broken: broken, ended: end < t || (!!r.e && r.e <= t) };
+}
+function qazaOwed() { var t = FS.qazaPrev || 0; ramList().forEach(function (r) { t += ramStats(r).missed; }); return t; }
+function qazaDone() { var c = 0, k; for (k in FS.days) if (FS.days[k] === 'qaza') c++; return c; }
+function qazaLeft() { return Math.max(0, qazaOwed() - qazaDone()); }
+function ord(x) {
+  if (S.lang === 'bn') return n(x) + (x === 1 || x === 5 || (x >= 7 && x <= 10) ? 'ম' : (x === 2 || x === 3 ? 'য়' : (x === 4 ? 'র্থ' : (x === 6 ? 'ষ্ঠ' : 'তম'))));
+  var sfx = ['th', 'st', 'nd', 'rd'], v = x % 100; return x + (sfx[(v - 20) % 10] || sfx[v] || sfx[0]);
+}
+function groups(a) {
+  var out = [], i, s = null, p = null;
+  for (i = 0; i < a.length; i++) { if (s === null) { s = p = a[i]; } else if (a[i] === p + 1) { p = a[i]; } else { out.push([s, p]); s = p = a[i]; } }
+  if (s !== null) out.push([s, p]);
+  return out;
+}
+function brokenText(g) {
+  var c = g[1] - g[0] + 1;
+  return g[0] === g[1] ? tr('রমজানের ' + ord(g[0]) + ' রোজা ভাঙা (১টি)', 'Fast ' + ord(g[0]) + ' broken (1)')
+    : tr('রমজানের ' + ord(g[0]) + ' থেকে ' + ord(g[1]) + ' রোজা ভাঙা (' + n(c) + 'টি)', 'Fasts ' + ord(g[0]) + ' to ' + ord(g[1]) + ' broken (' + c + ')');
+}
+function fastCal() {
+  var t0 = nowYMD(), first = new Date(Date.UTC(fm.y, fm.m - 1, 1)), lead = first.getUTCDay(), dim = new Date(Date.UTC(fm.y, fm.m, 0)).getUTCDate(), cells = '', i;
+  for (i = 0; i < 7; i++) cells += '<div class="wd' + (i === 5 ? ' fr' : '') + '">' + L2(WD[i]) + '</div>';
+  for (i = 0; i < lead; i++) cells += '<div class="fc empty"></div>';
+  for (i = 1; i <= dim; i++) {
+    var o = { y: fm.y, m: fm.m, d: i }, k = key(o), st = fastKind(k), cls = 'fc' + (st ? ' st-' + st : '');
+    if (k === key(t0)) cls += ' today';
+    if (fastForbidden(o)) cls += ' no';
+    cells += '<button class="' + cls + '" data-act="fday" data-k="' + k + '"><span class="g">' + n(i) + '</span><span class="h">' + n(hij(o).d) + '</span></button>';
+  }
+  var legend = '<div class="leg"><span><i style="background:var(--ok)"></i>' + tr('ফরজ', 'Farz') + '</span><span><i style="background:var(--gold)"></i>' + tr('নফল', 'Nafl') + '</span><span><i style="background:#5BB6E8"></i>' + tr('কাজা', 'Qaza') + '</span><span><i style="border:2px solid var(--warn)"></i>' + tr('বাদ', 'Missed') + '</span>' + (FS.periodOn ? '<span><i style="background:#E58AA8"></i>' + tr('মাসিক', 'Period') + '</span>' : '') + '</div>';
+  return '<div class="cal-h"><button data-act="fprev">' + IC.left + '</button><div class="t"><b>' + L2(GM[fm.m - 1]) + ' ' + n(fm.y) + '</b></div><button data-act="fnext">' + IC.right + '</button></div><div class="grid">' + cells + '</div>' + legend +
+    '<div class="muted sm" style="margin-top:6px">' + tr('কোনো দিনে চাপ দিয়ে ফরজ, নফল বা কাজা বেছে নিন।', 'Tap a day to choose farz, nafl or qaza.') + '</div>';
+}
+function periodCard() {
+  if (!FS.periodOn) return '<div class="card"><div class="qz"><span>' + tr('মাসিক ট্র্যাকিং (ঐচ্ছিক, মেয়েদের জন্য)', 'Period tracking (optional)') + '</span><button class="sw" data-act="ptoggle"></button></div><div class="muted sm">' + tr('চালু করলে মাসিকের দিনগুলো চিহ্নিত করা যাবে এবং রমজানের কোন রোজা থেকে কোন রোজা পর্যন্ত ভাঙা পড়েছে বোঝা যাবে। তথ্য শুধু এই ফোনেই থাকে।', 'Turn on to mark period days and see exactly which Ramadan fasts were broken. The data stays on this phone only.') + '</div></div>';
+  var open = FS.period.filter(function (p) { return !p.e; })[0];
+  var rows = FS.period.slice().reverse().slice(0, 6).map(function (p) {
+    var s = pk(p.s), e = p.e ? pk(p.e) : null;
+    return '<div class="qz"><span>' + n(s.d) + ' ' + L2(GM[s.m - 1]) + tr(' থেকে ', ' to ') + (e ? n(e.d) + ' ' + L2(GM[e.m - 1]) : tr('চলছে', 'ongoing')) + '</span></div>';
+  }).join('');
+  return '<div class="card"><div class="qz"><b>' + tr('মাসিক ট্র্যাকিং', 'Period tracking') + '</b><button class="sw on" data-act="ptoggle"></button></div>' + rows +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + (open ? '<button class="btn sm" data-act="pnowend">' + tr('মাসিক শেষ (আজ)', 'Period ended (today)') + '</button>' : '<button class="btn sm" data-act="pnowstart">' + tr('মাসিক শুরু (আজ)', 'Period started (today)') + '</button>') +
+    '<button class="btn sm alt" data-act="pclear">' + tr('মাসিকের তথ্য মুছুন', 'Delete period data') + '</button></div>' +
+    '<div class="muted sm" style="margin-top:6px">' + tr('অন্য দিনের জন্য ক্যালেন্ডারে সেই দিনে চাপ দিন।', 'For other dates, tap the day on the calendar.') + '</div></div>';
+}
+function fastSummary() {
+  var out = '', L = ramList(), cur = L.length ? L[L.length - 1] : null, t0 = nowYMD();
+  if (cur) {
+    var st = ramStats(cur), sd = pk(cur.s);
+    out += '<div class="card"><b>' + tr('রমজান ', 'Ramadan ') + n(cur.hy) + '</b>' +
+      '<div class="stat"><div><b>' + n(st.fasted) + '</b><small>' + tr('রোজা রাখা', 'Fasted') + '</small></div><div><b>' + n(st.missed) + '</b><small>' + tr('বাদ / ভাঙা', 'Missed / broken') + '</small></div><div><b>' + n(st.days) + '/' + n(st.total) + '</b><small>' + tr('আজ পর্যন্ত দিন', 'Days so far') + '</small></div></div>' +
+      '<div class="muted sm" style="margin:8px 0 4px">' + tr('শুরু: ', 'Started: ') + n(sd.d) + ' ' + L2(GM[sd.m - 1]) + ' ' + n(sd.y) + tr('। যেদিন রাখেননি সেদিন ক্যালেন্ডারে চাপ দিয়ে ‘রাখিনি’ বেছে নিন।', '. On a day you did not fast, tap it and choose Did not fast.') + '</div>';
+    groups(st.broken).forEach(function (g) { out += '<span class="tag no">' + brokenText(g) + '</span>'; });
+    if (!st.ended) out += '<div style="margin-top:10px"><button class="btn alt sm" data-act="ramend">' + tr('আজ রমজানের শেষ দিন', 'Today is the last day of Ramadan') + '</button></div>';
+    out += '</div>';
+  } else {
+    out += '<div class="card muted">' + tr('রমজানের প্রথম রোজার দিনে ক্যালেন্ডারে চাপ দিয়ে ‘ফরজ রোজা’ বেছে নিন। এরপর প্রতিদিন নিজে গোনা হবে, রোজ টিক দিতে হবে না।', 'On the first day of Ramadan tap it on the calendar and choose Farz fast. After that the days are counted automatically.') + '</div>';
+  }
+  var owed = qazaOwed(), done = qazaDone(), nm = 0, nt = 0, kk;
+  out += '<div class="card"><div class="qz"><b>' + tr('কাজা রোজা বাকি', 'Qaza fasts left') + '</b><b style="font-size:24px;color:var(--gold)">' + n(qazaLeft()) + '</b></div>' +
+    '<div class="muted sm">' + tr('মোট ' + n(owed) + 'টি, আদায় ' + n(done) + 'টি', 'Owed ' + owed + ', made up ' + done) + '</div>' +
+    '<div class="qz"><span>' + tr('আগের কাজা বাকি (হাতে যোগ)', 'Earlier qaza owed (add by hand)') + '</span>' + stepper('qprev', 'x', FS.qazaPrev || 0, '', true) + '</div></div>';
+  for (kk in FS.days) if (FS.days[kk] === 'nafl') { nt++; var o2 = pk(kk); if (o2.y === t0.y && o2.m === t0.m) nm++; }
+  out += '<div class="card"><div class="stat"><div><b>' + n(nm) + '</b><small>' + tr('নফল রোজা, এই মাসে', 'Nafl this month') + '</small></div><div><b>' + n(nt) + '</b><small>' + tr('নফল রোজা, মোট', 'Nafl in total') + '</small></div></div></div>';
+  return out + periodCard();
+}
+function fastSheet(k) {
+  var o = pk(k), t = key(nowYMD()), v = FS.days[k] || '', r = ramOf(k), kind = fastKind(k);
+  var head = '<div class="sh"><b class="sht">' + n(o.d) + ' ' + L2(GM[o.m - 1]) + ' ' + n(o.y) + '</b><div style="color:var(--gold);margin-bottom:10px">' + hjStr(hij(o)) + '</div>';
+  var close = '<button class="btn alt wide" data-act="shclose">' + tr('বন্ধ করুন', 'Close') + '</button></div>';
+  if (k > t) return head + '<div class="muted" style="margin-bottom:10px">' + tr('ভবিষ্যতের দিনে চিহ্ন দেওয়া যায় না।', 'You cannot mark a future day.') + '</div>' + close;
+  if (fastForbidden(o)) return head + '<div class="muted" style="margin-bottom:10px">' + tr('এই দিন রোজা রাখা নিষেধ।', 'Fasting is not allowed on this day.') + '</div>' + close;
+  function b(val, label, on) { return '<button class="opt' + (on ? ' on' : '') + '" data-act="fset" data-k="' + k + '" data-v="' + val + '">' + label + '</button>'; }
+  var s = head + b('farz', tr('ফরজ রোজা (রমজান)', 'Farz fast (Ramadan)'), kind === 'farz') + b('nafl', tr('নফল রোজা', 'Nafl fast'), kind === 'nafl') + b('qaza', tr('কাজা রোজা', 'Qaza fast'), kind === 'qaza');
+  if (r) {
+    s += b('miss', tr('রাখিনি (কাজা বাকি থাকবে)', 'Did not fast (qaza owed)'), kind === 'miss');
+    s += b('ramend', tr('এই দিন রমজানের শেষ দিন', 'This is the last day of Ramadan'), false);
+    if (k === r.s) s += b('ramdel', tr('রমজানের শুরু মুছুন', 'Remove the Ramadan start'), false);
+  }
+  if (v === 'nafl' || v === 'qaza' || v === 'miss') s += b('clear', tr('চিহ্ন মুছুন', 'Clear mark'), false);
+  if (FS.periodOn) {
+    var open = FS.period.filter(function (p) { return !p.e; })[0];
+    s += b('pstart', tr('মাসিক শুরু এই দিন', 'Period starts this day'), false);
+    if (open) s += b('pend', tr('মাসিক শেষ এই দিন', 'Period ends this day'), false);
+    if (inPeriod(k)) s += b('pdel', tr('এই মাসিক মুছুন', 'Delete this period'), false);
+  }
+  return s + close;
+}
+function askQaza(k) {
+  showSheet('<div class="sh"><b class="sht">' + tr('কাজা রোজা', 'Qaza fast') + '</b><p>' + tr('এই বছরের আপনার কাজা রোজা সম্পূর্ণ হয়েছে। আপনি কি আবার কাজা করতে চান?', 'Your qaza fasts for this year are complete. Do you want to record another qaza fast?') + '</p><div class="shb"><button class="btn" data-act="qyes" data-k="' + k + '">' + tr('হ্যাঁ', 'Yes') + '</button><button class="btn alt" data-act="qno" data-k="' + k + '">' + tr('না', 'No') + '</button></div></div>');
+}
+function applyFast(k, v) {
+  var o = pk(k), r = ramOf(k), t = key(nowYMD());
+  if (k > t || fastForbidden(o)) { hideSheet(); return; }
+  if (v === 'farz') {
+    if (r) { delete FS.days[k]; }
+    else {
+      var hy = hij(o).y, ex = FS.ram[hy];
+      if (!ex) FS.ram[hy] = { start: k, end: '' };
+      else if (k < ex.start) ex.start = k;
+      else { toast(tr('রমজানের সময় শেষ হয়ে গেছে।', 'Ramadan has already ended.')); return; }
+      delete FS.days[k];
+    }
+  } else if (v === 'nafl' || v === 'qaza') {
+    if (r) { toast(tr('রমজানের দিনে নফল বা কাজা হয় না।', 'Nafl or qaza cannot be on a Ramadan day.')); return; }
+    if (v === 'qaza' && FS.days[k] !== 'qaza' && qazaLeft() <= 0) { askQaza(k); return; }
+    FS.days[k] = v;
+  } else if (v === 'miss') { if (!r) return; FS.days[k] = 'miss'; }
+  else if (v === 'clear') { delete FS.days[k]; }
+  else if (v === 'ramend') { if (r) FS.ram[r.hy].end = k; }
+  else if (v === 'ramdel') { if (r) delete FS.ram[r.hy]; }
+  else if (v === 'pstart') {
+    if (FS.period.some(function (p) { return !p.e; })) { toast(tr('আগের মাসিক এখনো শেষ করা হয়নি।', 'The previous period is not ended yet.')); return; }
+    FS.period.push({ s: k, e: '' });
+  } else if (v === 'pend') {
+    var open = FS.period.filter(function (p) { return !p.e; })[0];
+    if (!open || k < open.s) { toast(tr('শেষের দিন শুরুর পরে হতে হবে।', 'The end must be after the start.')); return; }
+    open.e = k;
+  } else if (v === 'pdel') {
+    FS.period = FS.period.filter(function (p) { return !(k >= p.s && k <= (p.e || t)); });
+  }
+  saveFS(); hideSheet(); render();
+}
+
 function renderTrack() {
   var t0 = nowYMD(), bars = '', total = 0, i, a;
   for (i = 6; i >= 0; i--) {
@@ -390,12 +562,6 @@ function renderTrack() {
     bars += '<div><i class="' + (a >= 5 ? 'f' : (a > 0 ? 'p' : '')) + '" style="height:' + Math.max(5, a * 20) + '%"></i><span>' + L2(WD[dow(o)]) + '</span></div>';
   }
   var tk = (PRAYED[key(t0)] || []).filter(Boolean).length;
-  var fk = key(t0), fastToday = !!FAST[fk], hNow = hij(t0), mCount = 0, rCount = 0, k;
-  for (k in FAST) if (FAST[k]) {
-    var p = k.split('-'), o2 = { y: +p[0], m: +p[1], d: +p[2] };
-    if (o2.y === t0.y && o2.m === t0.m) mCount++;
-    var hh = hij(o2); if (hh.m === 9 && hh.y === hNow.y) rCount++;
-  }
   var qz = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr'], qt = 0;
   var qrows = qz.map(function (p) {
     qt += QAZA[p] || 0;
@@ -404,14 +570,63 @@ function renderTrack() {
   return '<h2 style="margin-top:4px">' + tr('নামাজ (গত ৭ দিন)', 'Prayers (last 7 days)') + '</h2><div class="card"><div class="week">' + bars + '</div>' +
     '<div class="stat"><div><b>' + n(tk) + '/' + n(5) + '</b><small>' + tr('আজ', 'Today') + '</small></div><div><b>' + n(Math.round(total / 35 * 100)) + '%</b><small>' + tr('এই সপ্তাহ', 'This week') + '</small></div><div><b>' + n(streak()) + '</b><small>' + tr('টানা দিন', 'Day streak') + '</small></div></div>' +
     '<div class="muted sm" style="margin-top:8px">' + tr('নামাজ পড়ে হোম পেজে টিক দিন।', 'Tick prayers on the Home screen.') + '</div></div>' +
-    '<h2>' + tr('রোজা', 'Fasting') + '</h2><div class="card"><div class="qz"><span>' + tr('আজ রোজা রেখেছি', 'I am fasting today') + '</span><button class="sw' + (fastToday ? ' on' : '') + '" data-act="fast"></button></div>' +
-    '<div class="stat"><div><b>' + n(mCount) + '</b><small>' + tr('এই মাসে', 'This month') + '</small></div><div><b>' + n(rCount) + '/' + n(30) + '</b><small>' + tr('এই বছরের রমজান', "This year's Ramadan") + '</small></div></div></div>' +
+    '<h2>' + tr('রোজা', 'Fasting') + '</h2><div class="card">' + fastCal() + '</div>' + fastSummary() +
     '<h2>' + tr('কাজা নামাজ', 'Qaza prayers') + '</h2><div class="card">' + qrows +
     '<div class="qz"><b>' + tr('মোট বাকি', 'Total remaining') + '</b><b>' + n(qt) + '</b></div></div>';
 }
 
+/* ---------- bottom sheet + in-app update ---------- */
+function showSheet(html) { var s = document.getElementById('sheet'); s.innerHTML = html; s.hidden = false; }
+function sheetOpen() { var s = document.getElementById('sheet'); return !!s && !s.hidden; }
+var updTimer = null, upd = null, LOCAL = { vc: 0, vn: VERSION };
+var REPO = 'mehedi059/noor-namaz', UPDATE_URL = 'https://github.com/' + REPO + '/releases/latest/download/version.json';
+function stopUpdPoll() { if (updTimer) { clearInterval(updTimer); updTimer = null; } }
+function hideSheet() { var s = document.getElementById('sheet'); s.hidden = true; s.innerHTML = ''; stopUpdPoll(); }
+function loadAppInfo() {
+  if (!AP || !AP.appInfo) return;
+  AP.appInfo().then(function (a) { LOCAL = { vc: +a.versionCode || 0, vn: a.versionName || VERSION }; VERSION = LOCAL.vn; if (!ovName && !sheetOpen()) render(); }).catch(function () { });
+}
+function showUpdateSheet(jv) {
+  upd = jv;
+  var notes = jv.notes ? '<div class="muted sm" style="margin:6px 0">' + esc(jv.notes) + '</div>' : '';
+  showSheet('<div class="sh"><b class="sht">' + tr('নতুন আপডেট এসেছে', 'A new update is available') + '</b><div class="muted">' + tr('নতুন ভার্সন ', 'New version ') + esc(jv.versionName || '') + tr(' (আপনার ভার্সন ', ' (yours ') + esc(LOCAL.vn) + ')</div>' + notes +
+    '<div class="muted sm" style="margin:6px 0 12px">' + tr('আপডেট করলে আপনার সব তথ্য থেকে যাবে।', 'Your data is kept when you update.') + '</div>' +
+    '<button class="opt gold" data-act="updgo">' + tr('আপডেট করুন', 'Update now') + '</button>' +
+    '<div class="shb"><button class="btn alt" data-act="shclose">' + tr('পরে', 'Later') + '</button><button class="btn alt" data-act="updskip">' + tr('এই ভার্সন বাদ দিন', 'Skip this version') + '</button></div></div>');
+}
+function updSheet(r) {
+  var pct = r.total > 0 ? Math.min(100, Math.round(r.done / r.total * 100)) : 0, mb = function (x) { return (x / 1048576).toFixed(1); }, body;
+  if (r.state === 'downloading') body = '<div class="prog"><i style="width:' + pct + '%"></i></div><div class="muted sm num">' + n(mb(r.done)) + ' / ' + (r.total > 0 ? n(mb(r.total)) : '?') + ' MB (' + n(pct) + '%)</div>';
+  else if (r.state === 'done') body = '<div style="margin:10px 0">' + tr('ডাউনলোড শেষ। এবার ইনস্টল করুন।', 'Download finished. Now install it.') + '</div><button class="opt gold" data-act="updinstall">' + tr('ইনস্টল করুন', 'Install') + '</button>';
+  else if (r.state === 'error') body = '<div style="margin:10px 0;color:var(--warn)">' + tr('ডাউনলোড হয়নি: ', 'Download failed: ') + esc(r.error || '') + '</div><button class="opt" data-act="updgo">' + tr('আবার চেষ্টা করুন', 'Try again') + '</button>';
+  else body = '<div class="muted" style="margin:10px 0">...</div>';
+  showSheet('<div class="sh"><b class="sht">' + tr('আপডেট', 'Update') + '</b>' + body + '<div style="margin-top:8px"><button class="btn alt wide" data-act="shclose">' + tr('বন্ধ করুন', 'Close') + '</button></div></div>');
+}
+function startUpdDownload() {
+  if (!AP || !upd) return;
+  AP.downloadUpdate({ url: upd.apk, sha256: upd.sha256 || '' }).catch(function () { });
+  updSheet({ state: 'downloading', done: 0, total: 0 });
+  stopUpdPoll();
+  updTimer = setInterval(function () {
+    AP.updateState().then(function (r) { if (!sheetOpen()) { stopUpdPoll(); return; } updSheet(r); if (r.state !== 'downloading') stopUpdPoll(); }).catch(function () { });
+  }, 400);
+}
+function checkUpdate(manual) {
+  if (!AP || !AP.checkUpdate) { if (manual) toast(tr('এই সুবিধা শুধু অ্যাপে কাজ করে।', 'This works only inside the app.')); return; }
+  AP.appInfo().then(function (a) {
+    LOCAL = { vc: +a.versionCode || 0, vn: a.versionName || VERSION }; VERSION = LOCAL.vn;
+    return AP.checkUpdate({ url: UPDATE_URL });
+  }).then(function (r) {
+    var jv = JSON.parse(r.text);
+    if ((+jv.versionCode || 0) > LOCAL.vc) { if (manual || S.skipVer !== +jv.versionCode) showUpdateSheet(jv); }
+    else if (manual) toast(tr('আপনি সর্বশেষ ভার্সনে আছেন।', 'You have the latest version.'));
+  }).catch(function () { if (manual) toast(tr('আপডেটের খবর আনা যায়নি। ইন্টারনেট দেখুন।', 'Could not check for updates. Check your internet.')); });
+}
+
 /* ---------- MORE (tools + settings + about) ---------- */
 var DUAS = [
+ ['অসুস্থতা ও কষ্ট থেকে আরোগ্য লাভের দোয়া', 'Dua for healing from illness and hardship', 'اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ<br>اشْفِ وَأَنْتَ الشَّافِي<br>لَا شَافِيَ إِلَّا أَنْتَ<br>شِفَاءً لَا يُغَادِرُ سَقَمًا', 'হে আল্লাহ, মানুষের প্রতিপালক! কষ্ট দূর করে দিন। আরোগ্য দান করুন, আপনিই আরোগ্যদানকারী। আপনি ছাড়া কোনো আরোগ্যদানকারী নেই। এমন আরোগ্য দিন, যা কোনো রোগ বাকি রাখে না।', 'O Allah, Lord of mankind, remove the harm. Heal, for You are the Healer. There is no healer but You, a healing that leaves no illness behind.'],
+ ['বদ নজর থেকে বাঁচার দোয়া', 'Dua for protection from the evil eye', 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ<br>مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ<br>وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ', 'আমি আল্লাহর পরিপূর্ণ বাণীসমূহের আশ্রয় চাই, প্রত্যেক শয়তান ও ক্ষতিকর প্রাণী থেকে এবং প্রত্যেক ক্ষতিকর বদ নজর থেকে।', 'I seek refuge in the perfect words of Allah from every devil and harmful creature, and from every harmful evil eye.'],
  ['আজানের পর দোয়া', 'Dua after the adhan', 'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ', 'হে আল্লাহ, এই পূর্ণাঙ্গ আহ্বান ও প্রতিষ্ঠিত নামাজের প্রভু! মুহাম্মদ ﷺ-কে ওসিলা ও মর্যাদা দান করুন এবং তাঁকে সেই প্রশংসিত স্থানে পৌঁছান, যার প্রতিশ্রুতি আপনি তাঁকে দিয়েছেন।', 'O Allah, Lord of this perfect call and established prayer, grant Muhammad the Wasilah and virtue, and raise him to the praised station You promised him.'],
  ['মসজিদে প্রবেশের দোয়া', 'Entering the mosque', 'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', 'হে আল্লাহ, আমার জন্য আপনার রহমতের দরজাগুলো খুলে দিন।', 'O Allah, open for me the doors of Your mercy.'],
  ['মসজিদ থেকে বের হওয়ার দোয়া', 'Leaving the mosque', 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ', 'হে আল্লাহ, আমি আপনার অনুগ্রহ প্রার্থনা করছি।', 'O Allah, I ask You for Your bounty.'],
@@ -425,6 +640,8 @@ var DUAS = [
  ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.']
 ];
 var PRON = [
+ 'আল্লাহুম্মা রাব্বান নাসি,<br>আযহিবিল বা’সা,<br>ইশফি ওয়া আনতাশ শাফী,<br>লা শাফিয়া ইল্লা আনতা,<br>শিফাআন লা ইউগাদিরু সাক্বামা।',
+ 'আউযু বিকালিমাতিল্লাহিত তাম্মাতি<br>মিন কুল্লি শাইত্বানিন ওয়া হাম্মাহ,<br>ওয়া মিন কুল্লি ‘আইনিন লাম্মাহ।',
  'আল্লা-হুম্মা রব্বা হা-যিহিদ দা‘ওয়াতিত তা-ম্মাহ, ওয়াস সালা-তিল কা-য়িমাহ, আ-তি মুহাম্মাদানিল ওয়াসীলাতা ওয়াল ফাযীলাহ, ওয়াব‘আছহু মাকা-মাম মাহমূদানিল্লাযী ওয়া‘আদতাহ।',
  'আল্লা-হুম্মাফতাহ লী আবওয়া-বা রাহমাতিক।',
  'আল্লা-হুম্মা ইন্নী আস’আলুকা মিন ফাযলিক।',
@@ -498,6 +715,8 @@ function renderMore() {
     '<div class="fld"><span class="l">' + tr('যোহরের আগে (যাওয়াল)', 'Before Dhuhr (zawal)') + '</span>' + stepper('forb', 'zw', S.forb.zw, '', true) + '</div>' +
     '<div class="fld"><span class="l">' + tr('মাগরিবের আগে (সূর্যাস্ত)', 'Before Maghrib (sunset)') + '</span>' + stepper('forb', 'ss', S.forb.ss, '', true) + '</div></div>' +
     '<h2>' + tr('সময় সমন্বয় (মিনিট)', 'Time adjustment (minutes)') + '</h2><div class="card">' + adj + '<div class="muted sm" style="margin-top:6px">' + tr('যোহর ও মাগরিবে নিরাপত্তার জন্য ডিফল্ট +১ মিনিট দেওয়া আছে। স্থানীয় মসজিদের সময়ের সাথে মেলাতে বদলাতে পারেন।', 'Dhuhr and Maghrib have a +1 minute safety margin by default. Change these to match your local mosque.') + '</div></div>' +
+    '<h2>' + tr('আপডেট', 'Updates') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('অ্যাপ খুললে আপডেটের খবর দেখুন', 'Check for updates when the app opens') + '<small>' + tr('ইন্টারনেট থাকলে শুধু ভার্সনের তথ্য আনে। বন্ধ রাখলে অ্যাপ পুরোপুরি অফলাইন থাকে।', 'Only fetches version info when online. Off keeps the app fully offline.') + '</small></span><button class="sw' + (S.updCheck !== false ? ' on' : '') + '" data-act="updtoggle"></button></div>' +
+    '<button class="btn wide" data-act="updcheck">' + tr('এখনই আপডেট দেখুন', 'Check for updates now') + '</button></div>' +
     '<h2>' + tr('সম্পর্কে', 'About') + '</h2><div class="card about"><div class="lg">' + IC.mosque + '</div><b style="font-size:19px">Noor Namaz</b><p class="muted sm">' + tr('সংস্করণ ', 'Version ') + n(VERSION) + '</p>' +
     '<p>' + tr('তৈরি করেছেন', 'Developed by') + ' <b>Md. Mehedi Hasan</b></p>' +
     '<p class="sm"><a href="mailto:mehedisub59@gmail.com">mehedisub59@gmail.com</a></p>' +
@@ -530,16 +749,12 @@ function openOv(name, noPush) {
     if (!AP) {
       el.innerHTML = ovHead(tr('সূরা শুনুন', 'Listen to a surah')) + '<div class="card">' + tr('এই সুবিধা শুধু অ্যাপে কাজ করে।', 'This works only inside the app.') + '</div>';
     } else {
+      plr = null;
       el.innerHTML = ovHead(tr('সূরা শুনুন', 'Listen to a surah')) +
-        '<div class="card player"><div class="spt" id="spt">' + tr('একটা সূরা বেছে নিন', 'Choose a surah') + '</div>' +
-        '<input type="range" id="sl" min="0" max="1000" value="0" data-ch="seek">' +
-        '<div class="ptm num"><span id="sp1">' + n('00:00') + '</span><span id="sp2">' + n('00:00') + '</span></div>' +
-        '<div class="pc"><button class="sk" data-act="sk" data-d="-10000" aria-label="-10s">' + IC.back10 + '</button><button class="pp" id="spp" data-act="stg" aria-label="play">' + IC.play + '</button><button class="sk" data-act="sk" data-d="10000" aria-label="+10s">' + IC.fwd10 + '</button></div>' +
-        '<div style="text-align:center;margin-top:10px"><button class="btn alt sm" data-act="sstop">' + tr('বন্ধ করুন', 'Stop') + '</button></div></div>' +
         SURAHS.map(function (s) {
-          return '<div class="card sur" data-id="' + s.id + '"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr(s.min <= 2 ? 'প্রায় ২ মিনিটের কম' : 'প্রায় ' + n(s.min) + ' মিনিট', s.min <= 2 ? 'Under 2 minutes' : 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div>';
+          return '<div class="card sur" data-id="' + s.id + '"><div class="sr"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr(s.min <= 2 ? 'প্রায় ২ মিনিটের কম' : 'প্রায় ' + n(s.min) + ' মিনিট', s.min <= 2 ? 'Under 2 minutes' : 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div><div class="sp"></div></div>';
         }).join('') +
-        '<div class="muted sm" style="text-align:center">' + tr('স্ক্রিন বন্ধ করলেও চলবে। স্লাইডার টেনে যেকোনো জায়গা থেকে শুনতে পারবেন।', 'Keeps playing with the screen off. Drag the slider to start from anywhere.') + '</div>';
+        '<div class="muted sm" style="text-align:center">' + tr('শুনুন চাপলে প্লেয়ার ওই কার্ডেই খুলবে। স্ক্রিন বন্ধ করলেও চলবে, স্লাইডার টেনে যেকোনো জায়গা থেকে শোনা যাবে।', 'The player opens inside the card you tap. It keeps playing with the screen off; drag the slider to start from anywhere.') + '</div>';
       startSurPoll();
     }
   } else if (name === 'dua') {
@@ -572,15 +787,35 @@ function fmtMS(ms) {
   var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return n((h ? h + ':' + pad(m) : pad(m)) + ':' + pad(x));
 }
+var plr = null;
+function surPlayerEl() {
+  if (!plr) {
+    plr = document.createElement('div'); plr.className = 'sp-in';
+    plr.innerHTML = '<input type="range" id="sl" min="0" max="1000" value="0" data-ch="seek">' +
+      '<div class="ptm num"><span id="sp1">' + n('00:00') + '</span><span id="sp2">' + n('00:00') + '</span></div>' +
+      '<div class="pc"><button class="sk" data-act="sk" data-d="-10000" aria-label="-10s">' + IC.back10 + '</button><button class="pp" id="spp" data-act="stg" aria-label="play">' + IC.play + '</button><button class="sk" data-act="sk" data-d="10000" aria-label="+10s">' + IC.fwd10 + '</button></div>' +
+      '<div style="text-align:center;margin-top:10px"><button class="btn alt sm" data-act="sstop">' + tr('বন্ধ করুন', 'Stop') + '</button></div>';
+  }
+  return plr;
+}
 function paintSur() {
-  var sl = document.getElementById('sl'); if (!sl) return;
-  var dur = sur.dur || 0, pos = sur.pos || 0;
+  var host = null;
+  Array.prototype.forEach.call(document.querySelectorAll('.sur'), function (c) {
+    var on = c.getAttribute('data-id') === sur.id;
+    c.className = 'card sur' + (on ? ' on' : '');
+    if (on) host = c.querySelector('.sp');
+  });
+  var p = surPlayerEl();
+  if (!host) { if (p.parentNode) p.parentNode.removeChild(p); return; }
+  if (p.parentNode !== host) {
+    host.appendChild(p);
+    setTimeout(function () { try { host.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }, 60);
+  }
+  var sl = p.querySelector('#sl'), dur = sur.dur || 0, pos = sur.pos || 0;
   if (!seeking && Date.now() - lastSeek > 900) sl.value = dur ? Math.round(pos / dur * 1000) : 0;
-  if (!seeking) document.getElementById('sp1').textContent = fmtMS(pos);
-  document.getElementById('sp2').textContent = fmtMS(dur);
-  document.getElementById('spp').innerHTML = sur.playing ? IC.pause : IC.play;
-  document.getElementById('spt').textContent = sur.id ? sName(sur.id) : tr('একটা সূরা বেছে নিন', 'Choose a surah');
-  Array.prototype.forEach.call(document.querySelectorAll('.sur'), function (c) { c.className = 'card sur' + (c.getAttribute('data-id') === sur.id ? ' on' : ''); });
+  if (!seeking) p.querySelector('#sp1').textContent = fmtMS(pos);
+  p.querySelector('#sp2').textContent = fmtMS(dur);
+  p.querySelector('#spp').innerHTML = sur.playing ? IC.pause : IC.play;
 }
 function surPoll() {
   if (!AP || !AP.surahState) return;
@@ -678,6 +913,7 @@ function tasTap() {
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 document.addEventListener('click', function (e) {
+  if (e.target && e.target.id === 'sheet') { hideSheet(); return; }
   var el = e.target.closest('[data-act]'); if (!el) return;
   var a = el.dataset.act, p = el.dataset.p, d = +el.dataset.d, v = el.dataset.v;
   switch (a) {
@@ -697,7 +933,28 @@ document.addEventListener('click', function (e) {
     case 'ctoday': calY = today.y; calM = today.m; sel = today; render(); break;
     case 'qp': QAZA[p] = (QAZA[p] || 0) + 1; store.set('nn_qaza', QAZA); render(); break;
     case 'qm': QAZA[p] = Math.max(0, (QAZA[p] || 0) - 1); store.set('nn_qaza', QAZA); render(); break;
-    case 'fast': var fk = key(nowYMD()); if (FAST[fk]) delete FAST[fk]; else FAST[fk] = true; store.set('nn_fast', FAST); render(); break;
+    case 'fday': showSheet(fastSheet(el.dataset.k)); break;
+    case 'fprev': fm.m--; if (fm.m < 1) { fm.m = 12; fm.y--; } render(); break;
+    case 'fnext': fm.m++; if (fm.m > 12) { fm.m = 1; fm.y++; } render(); break;
+    case 'fset': applyFast(el.dataset.k, v); break;
+    case 'shclose': hideSheet(); break;
+    case 'qyes': FS.days[el.dataset.k] = 'qaza'; saveFS(); hideSheet(); render(); break;
+    case 'qno':
+      if (hij(pk(el.dataset.k)).m === 9) { applyFast(el.dataset.k, 'farz'); }
+      else { FS.days[el.dataset.k] = 'nafl'; saveFS(); hideSheet(); render(); toast(tr('নফল রোজা হিসেবে যোগ হলো', 'Recorded as a nafl fast')); }
+      break;
+    case 'qprev': FS.qazaPrev = Math.max(0, (FS.qazaPrev || 0) + d); saveFS(); render(); break;
+    case 'ramend': var cr = ramList(); if (cr.length) { FS.ram[cr[cr.length - 1].hy].end = key(nowYMD()); saveFS(); render(); } break;
+    case 'ptoggle': FS.periodOn = !FS.periodOn; saveFS(); render(); break;
+    case 'pnowstart': applyFast(key(nowYMD()), 'pstart'); break;
+    case 'pnowend': applyFast(key(nowYMD()), 'pend'); break;
+    case 'pclear': showSheet('<div class="sh"><b class="sht">' + tr('মাসিকের তথ্য মুছবেন?', 'Delete period data?') + '</b><p>' + tr('সব মাসিকের তারিখ মুছে যাবে।', 'All period dates will be removed.') + '</p><div class="shb"><button class="btn" data-act="pclearyes">' + tr('হ্যাঁ, মুছুন', 'Yes, delete') + '</button><button class="btn alt" data-act="shclose">' + tr('না', 'No') + '</button></div></div>'); break;
+    case 'pclearyes': FS.period = []; saveFS(); hideSheet(); render(); break;
+    case 'updgo': startUpdDownload(); break;
+    case 'updskip': if (upd) { S.skipVer = +upd.versionCode || 0; saveS(); } hideSheet(); break;
+    case 'updinstall': if (AP) AP.installUpdate().then(function (r) { if (r.needPermission) toast(tr('অনুমতি দিয়ে ফিরে এসে আবার ‘ইনস্টল করুন’ চাপুন।', 'Allow it, then come back and tap Install again.')); }).catch(function () { }); break;
+    case 'updtoggle': S.updCheck = S.updCheck === false; saveS(); render(); break;
+    case 'updcheck': checkUpdate(true); break;
     case 'ov': openOv(el.dataset.o); break;
     case 'close': closeOv(false); break;
     case 'set':
@@ -756,6 +1013,7 @@ document.addEventListener('change', function (e) {
 });
 /* Called by the Android back button (see MainActivity.java). Returns true when the app handled it. */
 window.__nnBack = function () {
+  if (sheetOpen()) { hideSheet(); return true; }
   if (ovName) { closeOv(); return true; }
   if (tab !== 'home') { setTab('home'); return true; }
   return false;
@@ -795,7 +1053,8 @@ setInterval(function () {
   if (pg) pg.style.width = Math.max(0, Math.min(100, (Date.now() - info.prev.t) / Math.max(1, info.next.t - info.prev.t) * 100)) + '%';
 }, 1000);
 
-applyTheme(); render(); refreshStatus(); reschedule();
+applyTheme(); render(); refreshStatus(); reschedule(); loadAppInfo();
+if (AP && S.updCheck !== false) setTimeout(function () { checkUpdate(false); }, 3500);
 applyInsets(); setTimeout(applyInsets, 400); setTimeout(applyInsets, 1500);
 window.addEventListener('resize', applyInsets);
 })();

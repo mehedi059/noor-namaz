@@ -4,12 +4,14 @@ import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.pm.PackageInfoCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -165,6 +167,70 @@ public class AdhanPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("playing", AdhanService.isPlaying());
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        try {
+            PackageInfo p = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            JSObject o = new JSObject();
+            o.put("versionName", p.versionName == null ? "" : p.versionName);
+            o.put("versionCode", PackageInfoCompat.getLongVersionCode(p));
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void checkUpdate(final PluginCall call) {
+        final String url = call.getString("url", "");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSObject o = new JSObject();
+                    o.put("text", Updater.httpGet(url));
+                    call.resolve(o);
+                } catch (Exception e) {
+                    call.reject(String.valueOf(e.getMessage()));
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void downloadUpdate(PluginCall call) {
+        Updater.start(getContext().getApplicationContext(), call.getString("url", ""), call.getString("sha256", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void updateState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("state", Updater.state);
+        o.put("done", Updater.done);
+        o.put("total", Updater.total);
+        o.put("error", Updater.error);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            if (!Updater.canInstall(getContext())) {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i);
+                o.put("needPermission", true);
+            } else {
+                Updater.install(getActivity());
+                o.put("needPermission", false);
+            }
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
     }
 
     @PluginMethod
