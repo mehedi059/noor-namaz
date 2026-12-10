@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,7 +27,7 @@ jobs:
           fi
           # a version code that always goes up, so every new APK installs over the old one
           echo "VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=1.2.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.3.${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v6
         with:
@@ -90,6 +90,22 @@ jobs:
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out Noor-Namaz.apk aligned.apk
           "$BT/apksigner" verify --print-certs Noor-Namaz.apk
           rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Publish release (APK and version.json for the in-app update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="v$VERSION_NAME"
+          SHA=$(sha256sum Noor-Namaz.apk | cut -d' ' -f1)
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/Noor-Namaz.apk"
+          printf '{"versionCode": %s, "versionName": "%s", "apk": "%s", "sha256": "%s", "notes": "%s"}\n' "$VERSION_CODE" "$VERSION_NAME" "$URL" "$SHA" "নতুন ফিচার ও উন্নতি যোগ হয়েছে" > version.json
+          cat version.json
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Noor-Namaz.apk version.json --clobber
+          else
+            gh release create "$TAG" Noor-Namaz.apk version.json --title "Noor Namaz $VERSION_NAME" --notes "Noor Namaz $VERSION_NAME" --latest
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
