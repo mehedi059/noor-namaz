@@ -1,6 +1,6 @@
 # Noor Namaz (নূর নামাজ)
 
-A free, ad-free, fully offline prayer times app for Android. It plays a real human-voice adhan at each prayer time.
+A free, ad-free, fully offline prayer times app for Android. New versions arrive inside the app. It plays a real human-voice adhan at each prayer time.
 
 ## Features
 - Accurate prayer times for your GPS location or any of the 64 districts of Bangladesh (calculated on the phone, no internet needed)
