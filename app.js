@@ -132,7 +132,7 @@ var IC = {
 IC.play = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 IC.pause = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 IC.back10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6"/><text x="12" y="16.5" text-anchor="middle" font-size="7" fill="currentColor" stroke="none">10</text></svg>';
-IC.fwd10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6"/></svg>';
+IC.fwd10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(24 0) scale(-1 1)"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6"/></g><text x="12" y="16.5" text-anchor="middle" font-size="7" fill="currentColor" stroke="none">10</text></svg>';
 IC.phones = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>';
 
 /* ---------- state ---------- */
@@ -623,6 +623,100 @@ function checkUpdate(manual) {
   }).catch(function () { if (manual) toast(tr('আপডেটের খবর আনা যায়নি। ইন্টারনেট দেখুন।', 'Could not check for updates. Check your internet.')); });
 }
 
+/* ---------- BACKUP: Google Drive (automatic) + file ---------- */
+var G_KEYS = ['gOn', 'gEmail', 'gLast', 'gTry', 'gHash', 'gReady', 'gErr', 'gPeriod'];   // this phone's own backup settings, never copied into a backup
+var pendingRestore = null, pendingFile = null;
+function stripG(sJson) { try { var o = JSON.parse(sJson); G_KEYS.forEach(function (k) { delete o[k]; }); return JSON.stringify(o); } catch (e) { return sJson; } }
+function collectBackup() {
+  var d = {}, i, k;
+  try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k && k.indexOf('nn_') === 0) d[k] = localStorage.getItem(k); } } catch (e) { }
+  if (d.nn_s) d.nn_s = stripG(d.nn_s);
+  var inc = !!S.gPeriod;
+  if (d.nn_fs && !inc) { try { var f = JSON.parse(d.nn_fs); f.period = []; f.periodOn = false; d.nn_fs = JSON.stringify(f); } catch (e) { } }
+  return { app: 'noor-namaz', format: 1, time: new Date().toISOString(), version: VERSION, periodIncluded: inc, data: d };
+}
+function bkHash(o) { var s = JSON.stringify(o.data), h = 5381, i; for (i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
+function fmtDT(ms) { var d = new Date(ms); return n(d.getDate()) + ' ' + L2(GM[d.getMonth()]) + ' ' + n(d.getFullYear()) + ', ' + n(pad(d.getHours()) + ':' + pad(d.getMinutes())); }
+function applyBackup(o) {
+  if (!o || o.app !== 'noor-namaz' || !o.data) { toast(tr('এটা Noor Namaz-এর ব্যাকআপ ফাইল নয়।', 'This is not a Noor Namaz backup.')); return false; }
+  var keep = {}, localFs = FS, k;
+  G_KEYS.forEach(function (g) { keep[g] = S[g]; });
+  try { for (k in o.data) if (k.indexOf('nn_') === 0 && typeof o.data[k] === 'string') localStorage.setItem(k, o.data[k]); } catch (e) { }
+  try { var ns = JSON.parse(localStorage.getItem('nn_s') || '{}'); G_KEYS.forEach(function (g) { if (keep[g] !== undefined) ns[g] = keep[g]; }); localStorage.setItem('nn_s', JSON.stringify(ns)); } catch (e) { }
+  if (!o.periodIncluded) { try { var nf = JSON.parse(localStorage.getItem('nn_fs') || '{}'); nf.period = localFs.period || []; nf.periodOn = !!localFs.periodOn; localStorage.setItem('nn_fs', JSON.stringify(nf)); } catch (e) { } }
+  toast(tr('ব্যাকআপ ফিরিয়ে আনা হয়েছে', 'Backup restored'));
+  setTimeout(function () { try { location.reload(); } catch (e) { } }, 400);
+  return true;
+}
+function bkErr(e) {
+  var m = String((e && (e.message || e.errorMessage)) || e || '');
+  if (m.indexOf('cancel') >= 0) { toast(tr('সাইন ইন বাতিল হয়েছে।', 'Sign-in was cancelled.')); return; }
+  if (m.indexOf('needs_consent') >= 0) { S.gReady = false; saveS(); toast(tr('আবার গুগল দিয়ে সাইন ইন করুন।', 'Please sign in with Google again.')); if (!ovName && !sheetOpen()) render(); return; }
+  showSheet('<div class="sh"><b class="sht">' + tr('ব্যাকআপ হয়নি', 'Backup failed') + '</b><p class="sm" style="word-break:break-all;user-select:text;-webkit-user-select:text">' + esc(m) + '</p><p class="muted sm">' + tr('এই লেখার স্ক্রিনশট আমাকে দিন। সাধারণত Google Cloud-এ প্যাকেজ নাম বা SHA-1 না মিললে, অথবা নিজেকে টেস্ট ইউজার না দিলে এমন হয়।', 'Send me a screenshot of this text. It usually means the package name or SHA-1 in Google Cloud does not match, or you were not added as a test user.') + '</p><button class="btn alt wide" data-act="shclose">' + tr('বন্ধ করুন', 'Close') + '</button></div>');
+}
+function backupNow(manual) {
+  if (!AP || !AP.driveBackup || !S.gOn) return;
+  var bk = collectBackup(), h = bkHash(bk);
+  S.gTry = Date.now(); saveS();
+  AP.driveBackup({ email: S.gEmail || '', data: JSON.stringify(bk) }).then(function (r) {
+    S.gLast = (r && r.time && Date.parse(r.time)) || Date.now(); S.gHash = h; S.gErr = ''; saveS();
+    if (manual) toast(tr('ব্যাকআপ নেওয়া হয়েছে', 'Backup done'));
+    if (!ovName && !sheetOpen() && tab === 'more') render();
+  }).catch(function (e) { S.gErr = String((e && e.message) || e); saveS(); if (manual) bkErr(e); });
+}
+function autoBackup() {
+  if (!AP || !S.gOn || !S.gReady) return;
+  var h = bkHash(collectBackup()), now = Date.now();
+  if (now - (S.gTry || 0) < 6 * 3600000) return;                               // at most every 6 hours
+  if (h === S.gHash && now - (S.gLast || 0) < 7 * 86400000) return;           // unchanged: refresh once a week
+  backupNow(false);
+}
+function askRestore(r, fromSignIn) {
+  pendingRestore = r;
+  showSheet('<div class="sh"><b class="sht">' + tr('ব্যাকআপ পাওয়া গেছে', 'A backup was found') + '</b><p>' + tr('শেষ ব্যাকআপ: ', 'Last backup: ') + fmtDT(Date.parse(r.modified) || Date.now()) + '</p><p class="muted sm">' + tr('ফিরিয়ে আনলে এই ফোনের এখনকার তথ্য বদলে যাবে।', 'Restoring replaces the data on this phone.') + '</p>' +
+    '<button class="opt gold" data-act="grestoreyes">' + tr('ফিরিয়ে আনুন', 'Restore') + '</button>' +
+    (fromSignIn ? '<button class="opt" data-act="gkeep">' + tr('এই ফোনের তথ্য রাখুন, নতুন ব্যাকআপ নিন', 'Keep this phone’s data and back it up') + '</button>' : '') +
+    '<button class="btn alt wide" data-act="shclose">' + tr('পরে', 'Later') + '</button></div>');
+}
+function gSignIn() {
+  if (!AP || !AP.googleSignIn) { toast(tr('এই সুবিধা শুধু অ্যাপে কাজ করে।', 'This works only inside the app.')); return; }
+  AP.googleSignIn({ email: '' }).then(function (r) {
+    S.gOn = true; S.gEmail = (r && r.email) || ''; S.gReady = false; saveS();
+    return AP.driveRestore({ email: S.gEmail });
+  }).then(function (r) {
+    if (r && r.found) askRestore(r, true);
+    else { S.gReady = true; saveS(); render(); backupNow(true); }
+  }).catch(bkErr);
+}
+function gRestore() {
+  if (!AP || !AP.driveRestore) return;
+  AP.driveRestore({ email: S.gEmail || '' }).then(function (r) {
+    if (r && r.found) askRestore(r, !S.gReady); else toast(tr('কোনো ব্যাকআপ পাওয়া যায়নি।', 'No backup was found.'));
+  }).catch(bkErr);
+}
+function readBackupFile(el) {
+  var f = el.files && el.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    try { pendingFile = JSON.parse(rd.result); } catch (e) { toast(tr('ফাইলটা পড়া যায়নি।', 'Could not read the file.')); return; }
+    if (!pendingFile || pendingFile.app !== 'noor-namaz') { toast(tr('এটা Noor Namaz-এর ব্যাকআপ ফাইল নয়।', 'This is not a Noor Namaz backup.')); return; }
+    showSheet('<div class="sh"><b class="sht">' + tr('ফাইল থেকে ফিরিয়ে আনবেন?', 'Restore from this file?') + '</b><p>' + (pendingFile.time ? tr('ফাইলের তারিখ: ', 'File date: ') + fmtDT(Date.parse(pendingFile.time) || Date.now()) : '') + '</p><p class="muted sm">' + tr('এই ফোনের এখনকার তথ্য বদলে যাবে।', 'This replaces the data on this phone.') + '</p><div class="shb"><button class="btn" data-act="frestoreyes">' + tr('হ্যাঁ, ফিরিয়ে আনুন', 'Yes, restore') + '</button><button class="btn alt" data-act="shclose">' + tr('না', 'No') + '</button></div></div>');
+  };
+  rd.readAsText(f); el.value = '';
+}
+function backupCard() {
+  var on = !!S.gOn, g;
+  if (!AP) g = '<div class="muted sm">' + tr('ব্যাকআপ শুধু অ্যাপের ভেতরে কাজ করে।', 'Backup works only inside the app.') + '</div>';
+  else if (!on) g = '<div class="muted sm" style="margin-bottom:10px">' + tr('গুগল অ্যাকাউন্টে স্বয়ংক্রিয় ব্যাকআপ। ফোন রিসেট বা বদলালেও সাইন ইন করে সব ফিরিয়ে আনা যাবে।', 'Automatic backup to your Google account. After a reset or a new phone, sign in and restore everything.') + '</div><button class="btn wide" data-act="gsign">' + tr('গুগল দিয়ে সাইন ইন', 'Sign in with Google') + '</button>';
+  else g = '<div class="fld"><span class="l">' + tr('সংযুক্ত অ্যাকাউন্ট', 'Connected account') + '<small>' + esc(S.gEmail || '-') + '</small></span><button class="btn sm alt" data-act="gout">' + tr('সাইন আউট', 'Sign out') + '</button></div>' +
+    '<div class="fld"><span class="l">' + tr('শেষ ব্যাকআপ', 'Last backup') + '<small>' + (S.gLast ? fmtDT(S.gLast) : tr('এখনো নেওয়া হয়নি', 'not yet')) + (S.gErr ? tr(' (শেষ চেষ্টায় ত্রুটি হয়েছিল)', ' (the last try failed)') : '') + (S.gReady ? '' : '<br>' + tr('সাইন ইন শেষ করতে "ফিরিয়ে আনুন" চাপুন।', 'Tap Restore to finish signing in.')) + '</small></span></div>' +
+    '<div class="fld"><span class="l">' + tr('মাসিকের তথ্যও ব্যাকআপে রাখুন', 'Include period data in the backup') + '<small>' + tr('বন্ধ থাকলে ওই তথ্য ব্যাকআপে যাবে না।', 'When off, that data is not backed up.') + '</small></span><button class="sw' + (S.gPeriod ? ' on' : '') + '" data-act="gperiod"></button></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-act="gbackup">' + tr('এখনই ব্যাকআপ নিন', 'Back up now') + '</button><button class="btn sm alt" data-act="grestore">' + tr('ব্যাকআপ থেকে ফিরিয়ে আনুন', 'Restore from backup') + '</button></div>';
+  var f = AP ? '<div class="fld" style="margin-top:6px"><span class="l">' + tr('ফাইলে ব্যাকআপ', 'Backup file') + '<small>' + tr('ফাইল বানিয়ে Drive, Telegram বা WhatsApp-এ রাখতে পারেন।', 'Save the file to Drive, Telegram or WhatsApp.') + '</small></span></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm alt" data-act="fshare">' + tr('ফাইল বানান ও শেয়ার করুন', 'Create and share file') + '</button><button class="btn sm alt" data-act="frestore">' + tr('ফাইল থেকে ফিরিয়ে আনুন', 'Restore from file') + '</button></div><input type="file" id="bkfile" accept=".json,application/json" data-ch="bkfile" hidden>' : '';
+  return '<h2>' + tr('ব্যাকআপ', 'Backup') + '</h2><div class="card">' + g + f + '</div>';
+}
+
 /* ---------- MORE (tools + settings + about) ---------- */
 var DUAS = [
  ['অসুস্থতা ও কষ্ট থেকে আরোগ্য লাভের দোয়া', 'Dua for healing from illness and hardship', 'اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ<br>اشْفِ وَأَنْتَ الشَّافِي<br>لَا شَافِيَ إِلَّا أَنْتَ<br>شِفَاءً لَا يُغَادِرُ سَقَمًا', 'হে আল্লাহ, মানুষের প্রতিপালক! কষ্ট দূর করে দিন। আরোগ্য দান করুন, আপনিই আরোগ্যদানকারী। আপনি ছাড়া কোনো আরোগ্যদানকারী নেই। এমন আরোগ্য দিন, যা কোনো রোগ বাকি রাখে না।', 'O Allah, Lord of mankind, remove the harm. Heal, for You are the Healer. There is no healer but You, a healing that leaves no illness behind.'],
@@ -715,6 +809,7 @@ function renderMore() {
     '<div class="fld"><span class="l">' + tr('যোহরের আগে (যাওয়াল)', 'Before Dhuhr (zawal)') + '</span>' + stepper('forb', 'zw', S.forb.zw, '', true) + '</div>' +
     '<div class="fld"><span class="l">' + tr('মাগরিবের আগে (সূর্যাস্ত)', 'Before Maghrib (sunset)') + '</span>' + stepper('forb', 'ss', S.forb.ss, '', true) + '</div></div>' +
     '<h2>' + tr('সময় সমন্বয় (মিনিট)', 'Time adjustment (minutes)') + '</h2><div class="card">' + adj + '<div class="muted sm" style="margin-top:6px">' + tr('যোহর ও মাগরিবে নিরাপত্তার জন্য ডিফল্ট +১ মিনিট দেওয়া আছে। স্থানীয় মসজিদের সময়ের সাথে মেলাতে বদলাতে পারেন।', 'Dhuhr and Maghrib have a +1 minute safety margin by default. Change these to match your local mosque.') + '</div></div>' +
+    backupCard() +
     '<h2>' + tr('আপডেট', 'Updates') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('অ্যাপ খুললে আপডেটের খবর দেখুন', 'Check for updates when the app opens') + '<small>' + tr('ইন্টারনেট থাকলে শুধু ভার্সনের তথ্য আনে। বন্ধ রাখলে অ্যাপ পুরোপুরি অফলাইন থাকে।', 'Only fetches version info when online. Off keeps the app fully offline.') + '</small></span><button class="sw' + (S.updCheck !== false ? ' on' : '') + '" data-act="updtoggle"></button></div>' +
     '<button class="btn wide" data-act="updcheck">' + tr('এখনই আপডেট দেখুন', 'Check for updates now') + '</button></div>' +
     '<h2>' + tr('সম্পর্কে', 'About') + '</h2><div class="card about"><div class="lg">' + IC.mosque + '</div><b style="font-size:19px">Noor Namaz</b><p class="muted sm">' + tr('সংস্করণ ', 'Version ') + n(VERSION) + '</p>' +
@@ -955,6 +1050,16 @@ document.addEventListener('click', function (e) {
     case 'updinstall': if (AP) AP.installUpdate().then(function (r) { if (r.needPermission) toast(tr('অনুমতি দিয়ে ফিরে এসে আবার ‘ইনস্টল করুন’ চাপুন।', 'Allow it, then come back and tap Install again.')); }).catch(function () { }); break;
     case 'updtoggle': S.updCheck = S.updCheck === false; saveS(); render(); break;
     case 'updcheck': checkUpdate(true); break;
+    case 'gsign': gSignIn(); break;
+    case 'gout': S.gOn = false; S.gEmail = ''; S.gReady = false; saveS(); render(); toast(tr('সাইন আউট হয়েছে। Drive-এর আগের ব্যাকআপ থেকে যাবে।', 'Signed out. The earlier backup stays in your Drive.')); break;
+    case 'gbackup': if (!S.gReady) { gRestore(); } else backupNow(true); break;
+    case 'grestore': gRestore(); break;
+    case 'grestoreyes': if (pendingRestore) { var bkj = null; try { bkj = JSON.parse(pendingRestore.text); } catch (e1) { } S.gReady = true; saveS(); hideSheet(); if (!bkj || !applyBackup(bkj)) toast(tr('ব্যাকআপটা পড়া যায়নি।', 'Could not read the backup.')); } break;
+    case 'gkeep': S.gReady = true; saveS(); hideSheet(); render(); backupNow(true); break;
+    case 'gperiod': S.gPeriod = !S.gPeriod; saveS(); render(); break;
+    case 'fshare': if (AP) { var dd = new Date(); AP.shareBackup({ text: JSON.stringify(collectBackup()), name: 'Noor-Namaz-backup-' + dd.getFullYear() + '-' + pad(dd.getMonth() + 1) + '-' + pad(dd.getDate()) + '.json' }).catch(bkErr); } break;
+    case 'frestore': var bf = document.getElementById('bkfile'); if (bf) bf.click(); break;
+    case 'frestoreyes': if (pendingFile) { var pf = pendingFile; hideSheet(); applyBackup(pf); } break;
     case 'ov': openOv(el.dataset.o); break;
     case 'close': closeOv(false); break;
     case 'set':
@@ -1002,6 +1107,7 @@ document.addEventListener('input', function (e) {
 document.addEventListener('change', function (e) {
   var el = e.target, c = el.getAttribute('data-ch'); if (!c) return;
   var pp = el.getAttribute('data-p');
+  if (c === 'bkfile') { readBackupFile(el); return; }
   if (c === 'seek') { var ms = sur.dur ? el.value / 1000 * sur.dur : 0; seeking = false; surSeek(ms); return; }
   if (c === 'admode') setAdMode(pp, el.value);
   else if (c === 'admtime') setMosqueTime(pp, el.value);
@@ -1021,6 +1127,7 @@ window.__nnBack = function () {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
   today = nowYMD(); lastDark = null; applyInsets(); refreshStatus(); reschedule(); if (!ovName) render();
+  setTimeout(autoBackup, 2500);
 });
 
 var adhanOn = false;
@@ -1055,6 +1162,7 @@ setInterval(function () {
 
 applyTheme(); render(); refreshStatus(); reschedule(); loadAppInfo();
 if (AP && S.updCheck !== false) setTimeout(function () { checkUpdate(false); }, 3500);
+if (AP) setTimeout(autoBackup, 8000);
 applyInsets(); setTimeout(applyInsets, 400); setTimeout(applyInsets, 1500);
 window.addEventListener('resize', applyInsets);
 })();

@@ -1,6 +1,19 @@
 package com.mehedi.noornamaz;
 
+import android.accounts.Account;
+import android.app.Activity;
 import android.app.AlarmManager;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
+import com.google.android.gms.tasks.OnFailureListener;
+import com.google.android.gms.tasks.OnSuccessListener;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -28,6 +41,173 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "AdhanPlugin")
 public class AdhanPlugin extends Plugin {
+
+    static final int REQ_AUTH = 9021;
+
+    interface TokenCb {
+        void ok(String token);
+
+        void fail(String msg);
+    }
+
+    static TokenCb pendingAuthCb;
+
+    private AuthorizationRequest authRequest(String email) {
+        List<Scope> scopes = new ArrayList<Scope>();
+        scopes.add(new Scope("https://www.googleapis.com/auth/drive.appdata"));
+        scopes.add(new Scope("email"));
+        AuthorizationRequest.Builder b = AuthorizationRequest.builder().setRequestedScopes(scopes);
+        if (email != null && email.length() > 0) b.setAccount(new Account(email, "com.google"));
+        return b.build();
+    }
+
+    /** Gets a Google access token. With allowUi the account/consent screen may open; without it only a silent grant works. */
+    private void withToken(String email, final boolean allowUi, final TokenCb cb) {
+        final Activity act = getActivity();
+        Identity.getAuthorizationClient(act).authorize(authRequest(email))
+                .addOnSuccessListener(new OnSuccessListener<AuthorizationResult>() {
+                    @Override
+                    public void onSuccess(AuthorizationResult r) {
+                        if (r.hasResolution()) {
+                            if (!allowUi) {
+                                cb.fail("needs_consent");
+                                return;
+                            }
+                            pendingAuthCb = cb;
+                            try {
+                                act.startIntentSenderForResult(r.getPendingIntent().getIntentSender(), REQ_AUTH, null, 0, 0, 0);
+                            } catch (Exception e) {
+                                pendingAuthCb = null;
+                                cb.fail(String.valueOf(e.getMessage()));
+                            }
+                        } else if (r.getAccessToken() == null) {
+                            cb.fail("no token");
+                        } else {
+                            cb.ok(r.getAccessToken());
+                        }
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(Exception e) {
+                        cb.fail(String.valueOf(e.getMessage()));
+                    }
+                });
+    }
+
+    /** Called by MainActivity when the Google consent screen returns. */
+    static void onAuthResult(Activity act, int resultCode, android.content.Intent data) {
+        TokenCb cb = pendingAuthCb;
+        pendingAuthCb = null;
+        if (cb == null) return;
+        try {
+            AuthorizationResult r = Identity.getAuthorizationClient(act).getAuthorizationResultFromIntent(data);
+            String t = r.getAccessToken();
+            if (t == null) cb.fail("no token");
+            else cb.ok(t);
+        } catch (Exception e) {
+            cb.fail("cancelled");
+        }
+    }
+
+    @PluginMethod
+    public void googleSignIn(final PluginCall call) {
+        withToken(call.getString("email", ""), true, new TokenCb() {
+            @Override
+            public void ok(final String token) {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            JSObject o = new JSObject();
+                            o.put("email", DriveBackup.email(token));
+                            call.resolve(o);
+                        } catch (Exception e) {
+                            call.reject(String.valueOf(e.getMessage()));
+                        }
+                    }
+                }).start();
+            }
+
+            @Override
+            public void fail(String msg) {
+                call.reject(msg);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void driveBackup(final PluginCall call) {
+        final String data = call.getString("data", "");
+        withToken(call.getString("email", ""), false, new TokenCb() {
+            @Override
+            public void ok(final String token) {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            JSObject o = new JSObject();
+                            o.put("time", DriveBackup.upload(token, data));
+                            call.resolve(o);
+                        } catch (Exception e) {
+                            call.reject(String.valueOf(e.getMessage()));
+                        }
+                    }
+                }).start();
+            }
+
+            @Override
+            public void fail(String msg) {
+                call.reject(msg);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void driveRestore(final PluginCall call) {
+        withToken(call.getString("email", ""), false, new TokenCb() {
+            @Override
+            public void ok(final String token) {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            call.resolve(new JSObject(DriveBackup.latest(token).toString()));
+                        } catch (Exception e) {
+                            call.reject(String.valueOf(e.getMessage()));
+                        }
+                    }
+                }).start();
+            }
+
+            @Override
+            public void fail(String msg) {
+                call.reject(msg);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void shareBackup(PluginCall call) {
+        try {
+            String name = call.getString("name", "Noor-Namaz-backup.json").replaceAll("[^A-Za-z0-9._-]", "_");
+            File dir = new File(getContext().getCacheDir(), "backup");
+            dir.mkdirs();
+            File f = new File(dir, name);
+            FileOutputStream fo = new FileOutputStream(f);
+            fo.write(call.getString("text", "").getBytes("UTF-8"));
+            fo.close();
+            android.net.Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".noorupdate", f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("application/json");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(i, "Noor Namaz backup"));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
 
     @PluginMethod
     public void schedule(PluginCall call) {

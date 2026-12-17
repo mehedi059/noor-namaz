@@ -6,7 +6,7 @@
 import os, re, shutil, sys
 
 APP_ID = "com.mehedi.noornamaz"
-JAVA = ["MainActivity", "AdhanPlugin", "AdhanScheduler", "AdhanReceiver", "AdhanService", "BootReceiver", "Notifs", "SurahService", "Updater", "UpdateFileProvider"]
+JAVA = ["MainActivity", "AdhanPlugin", "AdhanScheduler", "AdhanReceiver", "AdhanService", "BootReceiver", "Notifs", "SurahService", "Updater", "UpdateFileProvider", "DriveBackup"]
 BG = "#0A4634"
 SURAH_FILES = ["surah_ayatulkursi.mp3", "surah_tinkul.mp3", "surah_yaseen.mp3", "surah_arrahman.mp3",
                "surah_waqiah.mp3", "surah_mulk.mp3", "surah_hashr.mp3"]
@@ -126,6 +126,12 @@ def gradle_and_rules(main):
         s = re.sub(r"(isMinifyEnabled\s*=\s*)true", r"\1false", s)
         s = re.sub(r"(shrinkResources\s*=?\s*)true", r"\1false", s)
         s = re.sub(r"(isShrinkResources\s*=\s*)true", r"\1false", s)
+        if "play-services-auth" not in s:
+            kts = g.endswith(".kts")
+            dep = '    implementation("com.google.android.gms:play-services-auth:22.0.0")\n' if kts else '    implementation "com.google.android.gms:play-services-auth:22.0.0"\n'
+            s, c3 = re.subn(r"(?m)^(dependencies\s*\{\n)", lambda m: m.group(1) + dep, s, count=1)
+            if not c3:
+                print("WARNING: dependencies block not found in", g)
         if "checkReleaseBuilds" not in s:
             s = re.sub(r"(\bandroid\s*\{)", r"\1\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", s, count=1)
         open(g, "w", encoding="utf-8").write(s)
@@ -153,7 +159,7 @@ def native():
     for name in SURAH_FILES:
         shutil.copy(name, res + "/raw/" + name)
     write(res + "/xml/noor_update_paths.xml",
-          '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <cache-path name="update" path="update/" />\n</paths>\n')
+          '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n    <cache-path name="update" path="update/" />\n    <cache-path name="backup" path="backup/" />\n</paths>\n')
     write(res + "/drawable/ic_stat_noor.xml",
           '<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n'
           '    <path android:fillColor="#FFFFFFFF" android:pathData="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9 9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36 -0.98,1.37 -2.58,2.26 -4.4,2.26 -2.98,0 -5.4,-2.42 -5.4,-5.4 0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3z"/>\n</vector>\n')

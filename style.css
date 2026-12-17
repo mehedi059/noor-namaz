@@ -255,3 +255,5 @@ html.adh #main{padding-top:calc(62px + var(--sat))}
 .shb .btn{flex:1;padding:12px}
 .prog{height:10px;border-radius:5px;background:var(--card2);overflow:hidden;margin:14px 0 6px}
 .prog i{display:block;height:100%;background:var(--gold)}
+
+.sp-in input[type=range]{width:100%;accent-color:var(--gold);height:28px;margin:0}

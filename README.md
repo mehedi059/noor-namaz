@@ -10,6 +10,7 @@ A free, ad-free, fully offline prayer times app for Android. New versions arrive
 - A Stop button on every screen while the adhan plays, plus Stop in the notification (tapping the notification also stops it)
 - Per-prayer choice: adhan, notification only, or off. Optional reminder before each prayer
 - Fasting calendar: tap a day to mark a farz, nafl or qaza fast. Mark the first day of Ramadan once and the following days are counted automatically. Qaza owed and made up are counted, with a warning if you record more qaza than owed. Optional period tracking shows exactly which Ramadan fasts were broken
+- Backup and restore: automatic backup to your own Google Drive (a hidden app folder, newest 3 copies kept), restore after a reset or on a new phone by signing in, plus a backup file you can share. Period data is only included if you switch it on
 - In-app updates: when the app opens it checks the latest GitHub release and offers Update (download with progress, then install) or Later. The repository must be public for this
 - Audio player for Ayat al-Kursi, the Three Quls, Yasin, Ar-Rahman, Al-Waqi'ah, Al-Mulk and the last ayat of Al-Hashr: the player opens inside the card you tap; play, pause, seek anywhere, skip 10 seconds, keeps playing with the screen off; the adhan pauses it automatically
 - Next-prayer countdown, Sehri/Iftar times, Tahajjud time
@@ -36,6 +37,12 @@ Never upload the two signing files to the repository, and keep a private copy of
 1. Upload every file from this repository root, as separate files.
 2. Create the workflow: **Add file > Create new file**, type `.github/workflows/build.yml` as the name (typing `/` makes the folders), paste the contents of `build.yml`, and commit. The plain `build.yml` in the root is only a copy to paste from.
 3. Open the **Actions** tab, wait for **Build APK** to finish (about 5 to 8 minutes), then download **Noor-Namaz-APK** from the run's Artifacts. Unzip it and install `app-debug.apk`.
+
+## Google backup setup (one time, free)
+In Google Cloud Console create a project, enable the Google Drive API, add the `drive.appdata` scope, add yourself as a test user and create an **Android** OAuth client with package name `com.mehedi.noornamaz` and the SHA-1 fingerprint of your signing key. No keys need to be added to the code.
+
+## Building
+The workflow runs only when you start it yourself: **Actions > Build APK > Run workflow**. Uploading files does not start a build.
 
 ## How updates work
 Each successful build signs the APK with the same key and publishes it, together with a small `version.json`, as a GitHub Release. The app reads `releases/latest/download/version.json` when it opens. If a newer version exists it offers Update: the APK downloads with a progress bar and the system installer finishes the update with all your data kept. The first time, Android asks you to allow Noor Namaz to install apps. The check can be turned off in More > Updates.
