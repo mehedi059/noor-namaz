@@ -731,7 +731,8 @@ var DUAS = [
  ['বাড়ি থেকে বের হওয়ার দোয়া', 'Leaving home', 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'আল্লাহর নামে, আল্লাহর ওপর ভরসা করলাম। আল্লাহ ছাড়া কোনো উপায় ও শক্তি নেই।', 'In the name of Allah, I trust in Allah; there is no power or might except with Allah.'],
  ['ঘুমানোর দোয়া', 'Before sleeping', 'اللَّهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا', 'হে আল্লাহ, আপনার নামেই আমি মরি এবং বাঁচি।', 'O Allah, in Your name I die and I live.'],
  ['ঘুম থেকে ওঠার দোয়া', 'On waking up', 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', 'সকল প্রশংসা আল্লাহর, যিনি মৃত্যুর (ঘুমের) পর আমাদের জীবিত করেছেন, আর তাঁর কাছেই ফিরে যেতে হবে।', 'All praise is for Allah who gave us life after causing us to die, and to Him is the resurrection.'],
- ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.']
+ ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.'],
+ ['অসুস্থ ব্যক্তির জন্য রুকইয়াহর দোয়া', 'Ruqyah supplication for a sick person', 'بِاسْمِ اللَّهِ يُبْرِيكَ، وَمِنْ كُلِّ دَاءٍ يَشْفِيكَ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ، وَشَرِّ كُلِّ ذِي عَيْنٍ', 'আল্লাহর নামে—তিনি আপনাকে আরোগ্য দান করুন। প্রত্যেক রোগ থেকে আপনাকে সুস্থতা দান করুন। হিংসুক ব্যক্তি যখন হিংসা করে, তার অনিষ্ট থেকে এবং প্রত্যেক বদনজরকারীর অনিষ্ট থেকে আপনাকে রক্ষা করুন।', 'In the name of Allah, may He cure you from every disease, protect you from the evil of an envier when he envies, and from the evil of every person with an evil eye.', 'সহীহ মুসলিম, হাদিস ২১৮৫']
 ];
 var PRON = [
  'আল্লাহুম্মা রাব্বান নাসি,<br>আযহিবিল বা’সা,<br>ইশফি ওয়া আনতাশ শাফী,<br>লা শাফিয়া ইল্লা আনতা,<br>শিফাআন লা ইউগাদিরু সাক্বামা।',
@@ -746,7 +747,8 @@ var PRON = [
  'বিসমিল্লা-হি তাওয়াক্কালতু ‘আলাল্লা-হ, ওয়া লা হাওলা ওয়া লা কুওয়াতা ইল্লা বিল্লা-হ।',
  'আল্লা-হুম্মা বিসমিকা আমূতু ওয়া আহইয়া।',
  'আলহামদু লিল্লা-হিল্লাযী আহইয়া-না বা‘দা মা আমা-তানা ওয়া ইলাইহিন নুশূর।',
- 'রব্বানা আ-তিনা ফিদ দুনইয়া হাসানাতাও ওয়া ফিল আ-খিরাতি হাসানাতাও ওয়া ক্বিনা ‘আযাবান না-র।'
+ 'রব্বানা আ-তিনা ফিদ দুনইয়া হাসানাতাও ওয়া ফিল আ-খিরাতি হাসানাতাও ওয়া ক্বিনা ‘আযাবান না-র।',
+ 'বিসমিল্লাহি ইউব্‌রীকা, ওয়া মিন কুল্লি দা-ইন ইয়াশফীকা, ওয়া মিন শাররি হাসিদিন ইযা হাসাদা, ওয়া শাররি কুল্লি যী ‘আইন।'
 ];
 function seg(k, v, opts) {
   return '<div class="seg">' + opts.map(function (o) { return '<button class="' + (v === o[0] ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
@@ -856,7 +858,8 @@ function openOv(name, noPush) {
     html = ovHead(tr('দোয়া', 'Duas')) + DUAS.map(function (d, di) {
       return '<div class="card dua"><div class="t">' + L2([d[0], d[1]]) + '</div><div class="ar">' + d[2] + '</div>' +
         '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + PRON[di] + '</div>' +
-        '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div></div>';
+        '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div>' +
+        (d[5] ? '<div class="muted sm" style="margin-top:8px">' + tr('হাদিসের সূত্র: ', 'Hadith reference: ') + d[5] + '</div>' : '') + '</div>';
     }).join('');
     el.innerHTML = html;
   }
