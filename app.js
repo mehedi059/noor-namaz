@@ -719,20 +719,20 @@ function backupCard() {
 
 /* ---------- MORE (tools + settings + about) ---------- */
 var DUAS = [
- ['অসুস্থতা ও কষ্ট থেকে আরোগ্য লাভের দোয়া', 'Dua for healing from illness and hardship', 'اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ<br>اشْفِ وَأَنْتَ الشَّافِي<br>لَا شَافِيَ إِلَّا أَنْتَ<br>شِفَاءً لَا يُغَادِرُ سَقَمًا', 'হে আল্লাহ, মানুষের প্রতিপালক! কষ্ট দূর করে দিন। আরোগ্য দান করুন, আপনিই আরোগ্যদানকারী। আপনি ছাড়া কোনো আরোগ্যদানকারী নেই। এমন আরোগ্য দিন, যা কোনো রোগ বাকি রাখে না।', 'O Allah, Lord of mankind, remove the harm. Heal, for You are the Healer. There is no healer but You, a healing that leaves no illness behind.'],
- ['বদ নজর থেকে বাঁচার দোয়া', 'Dua for protection from the evil eye', 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ<br>مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ<br>وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ', 'আমি আল্লাহর পরিপূর্ণ বাণীসমূহের আশ্রয় চাই, প্রত্যেক শয়তান ও ক্ষতিকর প্রাণী থেকে এবং প্রত্যেক ক্ষতিকর বদ নজর থেকে।', 'I seek refuge in the perfect words of Allah from every devil and harmful creature, and from every harmful evil eye.'],
- ['আজানের পর দোয়া', 'Dua after the adhan', 'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ', 'হে আল্লাহ, এই পূর্ণাঙ্গ আহ্বান ও প্রতিষ্ঠিত নামাজের প্রভু! মুহাম্মদ ﷺ-কে ওসিলা ও মর্যাদা দান করুন এবং তাঁকে সেই প্রশংসিত স্থানে পৌঁছান, যার প্রতিশ্রুতি আপনি তাঁকে দিয়েছেন।', 'O Allah, Lord of this perfect call and established prayer, grant Muhammad the Wasilah and virtue, and raise him to the praised station You promised him.'],
- ['মসজিদে প্রবেশের দোয়া', 'Entering the mosque', 'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', 'হে আল্লাহ, আমার জন্য আপনার রহমতের দরজাগুলো খুলে দিন।', 'O Allah, open for me the doors of Your mercy.'],
- ['মসজিদ থেকে বের হওয়ার দোয়া', 'Leaving the mosque', 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ', 'হে আল্লাহ, আমি আপনার অনুগ্রহ প্রার্থনা করছি।', 'O Allah, I ask You for Your bounty.'],
- ['সেহরির নিয়ত', 'Intention for the fast', 'وَبِصَوْمِ غَدٍ نَّوَيْتُ مِنْ شَهْرِ رَمَضَانَ', 'আমি রমজান মাসের আগামীকালের রোজার নিয়ত করলাম।', 'I intend to fast tomorrow in the month of Ramadan.'],
- ['ইফতারের দোয়া', 'Dua at iftar', 'ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ', 'পিপাসা মিটেছে, শিরাগুলো সিক্ত হয়েছে এবং ইনশাআল্লাহ প্রতিদান নিশ্চিত হয়েছে।', 'The thirst is gone, the veins are moist, and the reward is confirmed, if Allah wills.'],
- ['খাবারের শুরুতে', 'Before eating', 'بِسْمِ اللَّهِ', 'আল্লাহর নামে শুরু করছি।', 'In the name of Allah.'],
- ['খাবারের শেষে', 'After eating', 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ', 'সকল প্রশংসা আল্লাহর, যিনি আমাদের খাইয়েছেন, পান করিয়েছেন এবং মুসলিম বানিয়েছেন।', 'All praise is for Allah who fed us, gave us drink, and made us Muslims.'],
- ['বাড়ি থেকে বের হওয়ার দোয়া', 'Leaving home', 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'আল্লাহর নামে, আল্লাহর ওপর ভরসা করলাম। আল্লাহ ছাড়া কোনো উপায় ও শক্তি নেই।', 'In the name of Allah, I trust in Allah; there is no power or might except with Allah.'],
- ['ঘুমানোর দোয়া', 'Before sleeping', 'اللَّهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا', 'হে আল্লাহ, আপনার নামেই আমি মরি এবং বাঁচি।', 'O Allah, in Your name I die and I live.'],
- ['ঘুম থেকে ওঠার দোয়া', 'On waking up', 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', 'সকল প্রশংসা আল্লাহর, যিনি মৃত্যুর (ঘুমের) পর আমাদের জীবিত করেছেন, আর তাঁর কাছেই ফিরে যেতে হবে।', 'All praise is for Allah who gave us life after causing us to die, and to Him is the resurrection.'],
- ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.'],
- ['অসুস্থ ব্যক্তির জন্য রুকইয়াহর দোয়া', 'Ruqyah supplication for a sick person', 'بِاسْمِ اللَّهِ يُبْرِيكَ، وَمِنْ كُلِّ دَاءٍ يَشْفِيكَ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ، وَشَرِّ كُلِّ ذِي عَيْنٍ', 'আল্লাহর নামে—তিনি আপনাকে আরোগ্য দান করুন। প্রত্যেক রোগ থেকে আপনাকে সুস্থতা দান করুন। হিংসুক ব্যক্তি যখন হিংসা করে, তার অনিষ্ট থেকে এবং প্রত্যেক বদনজরকারীর অনিষ্ট থেকে আপনাকে রক্ষা করুন।', 'In the name of Allah, may He cure you from every disease, protect you from the evil of an envier when he envies, and from the evil of every person with an evil eye.', 'সহীহ মুসলিম, হাদিস ২১৮৫']
+ ['অসুস্থতা ও কষ্ট থেকে আরোগ্য লাভের দোয়া', 'Dua for healing from illness and hardship', 'اللَّهُمَّ رَبَّ النَّاسِ أَذْهِبِ الْبَأْسَ<br>اشْفِ وَأَنْتَ الشَّافِي<br>لَا شَافِيَ إِلَّا أَنْتَ<br>شِفَاءً لَا يُغَادِرُ سَقَمًا', 'হে আল্লাহ, মানুষের প্রতিপালক! কষ্ট দূর করে দিন। আরোগ্য দান করুন, আপনিই আরোগ্যদানকারী। আপনি ছাড়া কোনো আরোগ্যদানকারী নেই। এমন আরোগ্য দিন, যা কোনো রোগ বাকি রাখে না।', 'O Allah, Lord of mankind, remove the harm. Heal, for You are the Healer. There is no healer but You, a healing that leaves no illness behind.', 1],
+ ['বদ নজর থেকে বাঁচার দোয়া', 'Dua for protection from the evil eye', 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ<br>مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ<br>وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ', 'আমি আল্লাহর পরিপূর্ণ বাণীসমূহের আশ্রয় চাই, প্রত্যেক শয়তান ও ক্ষতিকর প্রাণী থেকে এবং প্রত্যেক ক্ষতিকর বদ নজর থেকে।', 'I seek refuge in the perfect words of Allah from every devil and harmful creature, and from every harmful evil eye.', 2],
+ ['আজানের পর দোয়া', 'Dua after the adhan', 'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ', 'হে আল্লাহ, এই পূর্ণাঙ্গ আহ্বান ও প্রতিষ্ঠিত নামাজের প্রভু! মুহাম্মদ ﷺ-কে ওসিলা ও মর্যাদা দান করুন এবং তাঁকে সেই প্রশংসিত স্থানে পৌঁছান, যার প্রতিশ্রুতি আপনি তাঁকে দিয়েছেন।', 'O Allah, Lord of this perfect call and established prayer, grant Muhammad the Wasilah and virtue, and raise him to the praised station You promised him.', 3],
+ ['মসজিদে প্রবেশের দোয়া', 'Entering the mosque', 'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', 'হে আল্লাহ, আমার জন্য আপনার রহমতের দরজাগুলো খুলে দিন।', 'O Allah, open for me the doors of Your mercy.', 4],
+ ['মসজিদ থেকে বের হওয়ার দোয়া', 'Leaving the mosque', 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ', 'হে আল্লাহ, আমি আপনার অনুগ্রহ প্রার্থনা করছি।', 'O Allah, I ask You for Your bounty.', 5],
+ ['সেহরির নিয়ত', 'Intention for the fast', 'وَبِصَوْمِ غَدٍ نَّوَيْتُ مِنْ شَهْرِ رَمَضَانَ', 'আমি রমজান মাসের আগামীকালের রোজার নিয়ত করলাম।', 'I intend to fast tomorrow in the month of Ramadan.', 6],
+ ['ইফতারের দোয়া', 'Dua at iftar', 'ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ', 'পিপাসা মিটেছে, শিরাগুলো সিক্ত হয়েছে এবং ইনশাআল্লাহ প্রতিদান নিশ্চিত হয়েছে।', 'The thirst is gone, the veins are moist, and the reward is confirmed, if Allah wills.', 7],
+ ['খাবারের শুরুতে', 'Before eating', 'بِسْمِ اللَّهِ', 'আল্লাহর নামে শুরু করছি।', 'In the name of Allah.', 8],
+ ['খাবারের শেষে', 'After eating', 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ', 'সকল প্রশংসা আল্লাহর, যিনি আমাদের খাইয়েছেন, পান করিয়েছেন এবং মুসলিম বানিয়েছেন।', 'All praise is for Allah who fed us, gave us drink, and made us Muslims.', 9],
+ ['বাড়ি থেকে বের হওয়ার দোয়া', 'Leaving home', 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', 'আল্লাহর নামে, আল্লাহর ওপর ভরসা করলাম। আল্লাহ ছাড়া কোনো উপায় ও শক্তি নেই।', 'In the name of Allah, I trust in Allah; there is no power or might except with Allah.', 10],
+ ['ঘুমানোর দোয়া', 'Before sleeping', 'اللَّهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا', 'হে আল্লাহ, আপনার নামেই আমি মরি এবং বাঁচি।', 'O Allah, in Your name I die and I live.', 11],
+ ['ঘুম থেকে ওঠার দোয়া', 'On waking up', 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', 'সকল প্রশংসা আল্লাহর, যিনি মৃত্যুর (ঘুমের) পর আমাদের জীবিত করেছেন, আর তাঁর কাছেই ফিরে যেতে হবে।', 'All praise is for Allah who gave us life after causing us to die, and to Him is the resurrection.', 12],
+ ['দুনিয়া ও আখিরাতের কল্যাণ (সূরা বাকারা ২:২০১)', 'Good in this life and the next (2:201)', 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং আমাদের জাহান্নামের আজাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.', 13],
+ ['অসুস্থ ব্যক্তির জন্য রুকইয়াহর দোয়া', 'Ruqyah supplication for a sick person', 'بِاسْمِ اللَّهِ يُبْرِيكَ، وَمِنْ كُلِّ دَاءٍ يَشْفِيكَ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ، وَشَرِّ كُلِّ ذِي عَيْنٍ', 'আল্লাহর নামে—তিনি আপনাকে আরোগ্য দান করুন। প্রত্যেক রোগ থেকে আপনাকে সুস্থতা দান করুন। হিংসুক ব্যক্তি যখন হিংসা করে, তার অনিষ্ট থেকে এবং প্রত্যেক বদনজরকারীর অনিষ্ট থেকে আপনাকে রক্ষা করুন।', 'In the name of Allah, may He cure you from every illness, protect you from the harm of an envious person when they envy, and from the harm of every evil eye.', 'সূত্র: সহীহ মুসলিম, হাদিস ২১৮৫। বর্ণনাকারী: আয়েশা (রা.)।', 14]
 ];
 var PRON = [
  'আল্লাহুম্মা রাব্বান নাসি,<br>আযহিবিল বা’সা,<br>ইশফি ওয়া আনতাশ শাফী,<br>লা শাফিয়া ইল্লা আনতা,<br>শিফাআন লা ইউগাদিরু সাক্বামা।',
@@ -822,6 +822,38 @@ function renderMore() {
     '<p class="muted sm" style="margin-top:8px">' + tr('সম্পূর্ণ ফ্রি, বিজ্ঞাপনমুক্ত ও অফলাইন। MIT লাইসেন্সে উন্মুক্ত।', 'Completely free, ad-free and offline. Open source under the MIT license.') + '</p></div>';
 }
 
+/* ---------- dua / surah search ---------- */
+function searchText(value) {
+  return String(value == null ? '' : value).toLowerCase().replace(/[০-৯]/g, function (d) { return String('০১২৩৪৫৬৭৮৯'.indexOf(d)); }).replace(/[\u200b-\u200f\uFEFF]/g, '').trim();
+}
+function hasSearch(haystack, query) {
+  return !query || searchText(haystack).indexOf(searchText(query)) !== -1;
+}
+function duaSearchMarkup(query) {
+  var found = DUAS.filter(function (d, i) {
+    return hasSearch([d[6], d[0], d[1], d[2], d[3], d[4], d[5], PRON[i]].join(' '), query);
+  });
+  if (!found.length) return '<div class="search-empty">Not Found</div>';
+  return found.map(function (d) {
+    var di = DUAS.indexOf(d);
+    return '<div class="card dua"><div class="dua-title-row"><span class="dua-number">' + n(d[6]) + '</span><div class="t">' + L2([d[0], d[1]]) + '</div></div><div class="ar">' + d[2] + '</div>' +
+      '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + PRON[di] + '</div>' +
+      '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div>' +
+      (d[5] ? '<div class="muted sm dua-reference">' + d[5] + '</div>' : '') + '</div>';
+  }).join('');
+}
+function surahSearchMarkup(query) {
+  var found = SURAHS.filter(function (s) {
+    return hasSearch([s.no || '', s.id, s.bn, s.en].join(' '), query);
+  });
+  if (!found.length) return '<div class="search-empty">Not Found</div>';
+  return found.map(function (s) {
+    return '<div class="card sur" data-id="' + s.id + '"><div class="sr"><div style="flex:1"><b>' +
+      (s.no ? '<span class="surah-number">' + n(s.no) + '</span>' : '') + L2([s.bn, s.en]) +
+      '</b><div class="muted sm">' + tr(s.min <= 2 ? 'প্রায় ২ মিনিটের কম' : 'প্রায় ' + n(s.min) + ' মিনিট', s.min <= 2 ? 'Under 2 minutes' : 'About ' + s.min + ' min') +
+      '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div><div class="sp"></div></div>';
+  }).join('');
+}
 /* ---------- overlays ---------- */
 function ovHead(title) { return '<div class="ov-h"><button data-act="close" aria-label="back">' + IC.left + '</button><b>' + title + '</b></div>'; }
 function openOv(name, noPush) {
@@ -848,19 +880,15 @@ function openOv(name, noPush) {
     } else {
       plr = null;
       el.innerHTML = ovHead(tr('সূরা শুনুন', 'Listen to a surah')) +
-        SURAHS.map(function (s) {
-          return '<div class="card sur" data-id="' + s.id + '"><div class="sr"><div style="flex:1"><b>' + L2([s.bn, s.en]) + '</b><div class="muted sm">' + tr(s.min <= 2 ? 'প্রায় ২ মিনিটের কম' : 'প্রায় ' + n(s.min) + ' মিনিট', s.min <= 2 ? 'Under 2 minutes' : 'About ' + s.min + ' min') + '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div><div class="sp"></div></div>';
-        }).join('') +
+        '<input class="content-search" id="surahSearch" type="search" autocomplete="off" placeholder="' + tr('সূরা খুঁজুন…', 'Search surahs…') + '" aria-label="' + tr('সূরা খুঁজুন', 'Search surahs') + '">' +
+        '<div id="surahResults">' + surahSearchMarkup('') + '</div>' +
         '<div class="muted sm" style="text-align:center">' + tr('শুনুন চাপলে প্লেয়ার ওই কার্ডেই খুলবে। স্ক্রিন বন্ধ করলেও চলবে, স্লাইডার টেনে যেকোনো জায়গা থেকে শোনা যাবে।', 'The player opens inside the card you tap. It keeps playing with the screen off; drag the slider to start from anywhere.') + '</div>';
       startSurPoll();
     }
   } else if (name === 'dua') {
-    html = ovHead(tr('দোয়া', 'Duas')) + DUAS.map(function (d, di) {
-      return '<div class="card dua"><div class="t">' + L2([d[0], d[1]]) + '</div><div class="ar">' + d[2] + '</div>' +
-        '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + PRON[di] + '</div>' +
-        '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div>' +
-        (d[5] ? '<div class="muted sm" style="margin-top:8px">' + tr('হাদিসের সূত্র: ', 'Hadith reference: ') + d[5] + '</div>' : '') + '</div>';
-    }).join('');
+    html = ovHead(tr('দোয়া', 'Duas')) +
+      '<input class="content-search" id="duaSearch" type="search" autocomplete="off" placeholder="' + tr('দোয়া খুঁজুন…', 'Search duas…') + '" aria-label="' + tr('দোয়া খুঁজুন', 'Search duas') + '">' +
+      '<div id="duaResults">' + duaSearchMarkup('') + '</div>';
     el.innerHTML = html;
   }
   el.hidden = false; el.scrollTop = 0;
@@ -873,10 +901,10 @@ function closeOv() {
 var SURAHS = [
   { id: 'ayatulkursi', bn: 'আয়াতুল কুরসি', en: 'Ayat al-Kursi', min: 2 },
   { id: 'tinkul', bn: 'তিন কুল', en: 'The Three Quls', min: 2 },
-  { id: 'yaseen', bn: 'সূরা ইয়াসিন', en: 'Surah Yasin', min: 42 },
-  { id: 'arrahman', bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 },
-  { id: 'waqiah', bn: 'সূরা ওয়াকিয়াহ', en: "Surah Al-Waqi'ah", min: 18 },
-  { id: 'mulk', bn: 'সূরা মুলক', en: 'Surah Al-Mulk', min: 15 },
+  { id: 'yaseen', no: 36, bn: 'সূরা ইয়াসিন', en: 'Surah Yasin', min: 42 },
+  { id: 'arrahman', no: 55, bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 },
+  { id: 'waqiah', no: 56, bn: 'সূরা ওয়াকিয়াহ', en: "Surah Al-Waqi'ah", min: 18 },
+  { id: 'mulk', no: 67, bn: 'সূরা মুলক', en: 'Surah Al-Mulk', min: 15 },
   { id: 'hashr', bn: 'হাশরের শেষ ৩ আয়াত', en: 'Last 3 ayat of Al-Hashr', min: 2 }
 ];
 var sur = { id: '', playing: false, pos: 0, dur: 0 }, surTimer = null, seeking = false, lastSeek = 0, lastCmd = 0;
@@ -1102,6 +1130,14 @@ document.addEventListener('click', function (e) {
   }
 });
 document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'duaSearch') {
+    var dr = document.getElementById('duaResults'); if (dr) dr.innerHTML = duaSearchMarkup(e.target.value);
+    return;
+  }
+  if (e.target && e.target.id === 'surahSearch') {
+    var sr = document.getElementById('surahResults'); if (sr) sr.innerHTML = surahSearchMarkup(e.target.value);
+    return;
+  }
   if (e.target && e.target.id === 'sl') {
     seeking = true;
     var p1 = document.getElementById('sp1'); if (p1 && sur.dur) p1.textContent = fmtMS(e.target.value / 1000 * sur.dur);
