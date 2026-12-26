@@ -136,7 +136,7 @@ IC.fwd10 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 IC.phones = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>';
 
 /* ---------- state ---------- */
-var tab = 'home', ovName = null, NS = null;
+var tab = 'home', ovName = null, ovParent = null, NS = null;
 var today = nowYMD();
 var calY = today.y, calM = today.m, sel = today;
 var heading = null, qiblaOn = false;
@@ -803,7 +803,7 @@ function renderMore() {
   }
   var test = AP ? '<div class="fld"><span class="l">' + tr('আজান পরীক্ষা', 'Test adhan') + '</span><span style="display:flex;gap:6px"><button class="btn sm alt" data-act="test" data-p="fajr">' + tr('ফজর', 'Fajr') + '</button><button class="btn sm alt" data-act="test" data-p="dhuhr">' + tr('অন্যান্য', 'Other') + '</button><button class="btn sm" data-act="teststop">' + tr('থামান', 'Stop') + '</button></span></div>' +
     '<div class="fld"><span class="l">' + tr('স্ক্রিন বন্ধ করে পরীক্ষা', 'Test with the screen off') + '<small>' + tr('চাপ দিয়ে ফোন লক করে পকেটে রাখুন, ১ মিনিট পরে আজান বাজা উচিত।', 'Tap, lock the phone and put it away; the adhan should play in 1 minute.') + '</small></span><button class="btn sm" data-act="testin">' + tr('১ মিনিট পরে', 'In 1 minute') + '</button></div>' : '';
-  return '<div class="tiles"><button class="tile" data-act="ov" data-o="qibla">' + IC.qibla + tr('কিবলা', 'Qibla') + '</button><button class="tile" data-act="ov" data-o="tasbih">' + IC.tasbih + tr('তসবিহ', 'Tasbih') + '</button><button class="tile" data-act="ov" data-o="dua">' + IC.dua + tr('দোয়া', 'Duas') + '</button><button class="tile" data-act="ov" data-o="surah">' + IC.phones + tr('সূরা', 'Surah') + '</button></div>' +
+  return '<div class="tiles"><button class="tile" data-act="ov" data-o="qibla">' + IC.qibla + tr('কিবলা', 'Qibla') + '</button><button class="tile" data-act="ov" data-o="tasbih">' + IC.tasbih + tr('তসবিহ', 'Tasbih') + '</button><button class="tile" data-act="ov" data-o="duaHub">' + IC.dua + tr('দোয়া এবং হাদিস', 'Dua and Hadith') + '</button><button class="tile" data-act="ov" data-o="surah">' + IC.phones + tr('সূরা', 'Surah') + '</button><button class="tile" data-act="ov" data-o="kalima">' + IC.dua + tr('কালেমা', 'Kalima') + '</button></div>' +
     '<h2>' + tr('ভাষা ও থিম', 'Language and theme') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('ভাষা', 'Language') + '</span>' + seg('lang', S.lang, [['bn', 'বাংলা'], ['en', 'English']]) + '</div>' +
     '<div class="fld"><span class="l">' + tr('থিম', 'Theme') + '</span>' + seg('theme', S.theme, [['auto', tr('অটো', 'Auto')], ['dark', tr('ডার্ক', 'Dark')], ['light', tr('লাইট', 'Light')]]) + '</div></div>' +
     '<h2>' + tr('লোকেশন', 'Location') + '</h2><div class="card"><div class="fld"><span class="l">' + tr('জেলা / শহর', 'District / city') + '</span><select data-ch="city">' + (gpsSel ? '<option selected>GPS</option>' : '') + cityOpts + '</select></div>' +
@@ -865,6 +865,32 @@ function surahSearchMarkup(query) {
       '</div></div><button class="btn" data-act="surahplay" data-v="' + s.id + '">' + tr('শুনুন', 'Play') + '</button></div><div class="sp"></div></div>';
   }).join('');
 }
+/* ---------- Hadith and Kalima collections ---------- */
+var HADITHS = [
+ {t:'নিয়তের গুরুত্ব',a:'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ',b:'নিশ্চয়ই কাজসমূহ নিয়তের ওপর নির্ভরশীল।',e:'Actions are judged by intentions.',r:'সহীহ বুখারি ১; সহীহ মুসলিম ১৯০৭'},
+ {t:'ইসলামের পাঁচটি স্তম্ভ',a:'بُنِيَ الْإِسْلَامُ عَلَى خَمْسٍ',b:'ইসলাম পাঁচটি ভিত্তির ওপর প্রতিষ্ঠিত: শাহাদাত, সালাত, যাকাত, হজ এবং রমজানের রোজা।',e:'Islam is built upon five: testimony, prayer, zakah, pilgrimage and fasting Ramadan.',r:'সহীহ বুখারি ৮; সহীহ মুসলিম ১৬'},
+ {t:'নিজের জন্য যা ভালোবাসে',a:'لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ',b:'তোমাদের কেউ ততক্ষণ পূর্ণ মুমিন হতে পারবে না, যতক্ষণ না সে নিজের জন্য যা ভালোবাসে, তার ভাইয়ের জন্যও তা ভালোবাসে।',e:'None of you truly believes until he loves for his brother what he loves for himself.',r:'সহীহ বুখারি ১৩; সহীহ মুসলিম ৪৫'},
+ {t:'ভালো কথা বলো',a:'فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ',b:'যে আল্লাহ ও আখিরাতের প্রতি ঈমান রাখে, সে যেন ভালো কথা বলে অথবা চুপ থাকে।',e:'Whoever believes in Allah and the Last Day should speak good or remain silent.',r:'সহীহ বুখারি ৬০১৮; সহীহ মুসলিম ৪৭'},
+ {t:'রাগ নিয়ন্ত্রণ',a:'لَا تَغْضَبْ',b:'এক ব্যক্তি উপদেশ চাইলে রাসূলুল্লাহ ﷺ বললেন: রাগ করো না।',e:'A man asked for advice; the Prophet ﷺ said: Do not become angry.',r:'সহীহ বুখারি ৬১১৬'},
+ {t:'পবিত্রতা ঈমানের অর্ধেক',a:'الطُّهُورُ شَطْرُ الْإِيمَانِ',b:'পবিত্রতা ঈমানের অর্ধেক।',e:'Purification is half of faith.',r:'সহীহ মুসলিম ২২৩'},
+ {t:'দয়া',a:'مَنْ لَا يَرْحَمُ لَا يُرْحَمُ',b:'যে দয়া করে না, তার প্রতি দয়া করা হয় না।',e:'Whoever does not show mercy will not be shown mercy.',r:'সহীহ বুখারি ৬০১৩; সহীহ মুসলিম ২৩১৯'},
+ {t:'প্রকৃত মুসলিম',a:'الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ',b:'প্রকৃত মুসলিম সে, যার জিহ্বা ও হাত থেকে অন্য মুসলিমরা নিরাপদ থাকে।',e:'A Muslim is one from whose tongue and hand other Muslims are safe.',r:'সহীহ বুখারি ১০; সহীহ মুসলিম ৪০'},
+ {t:'সহজ করো, কঠিন করো না',a:'يَسِّرُوا وَلَا تُعَسِّرُوا',b:'সহজ করো, কঠিন করো না; সুসংবাদ দাও, মানুষকে বিমুখ করো না।',e:'Make things easy, do not make them difficult; give glad tidings and do not repel people.',r:'সহীহ বুখারি ৬৯; সহীহ মুসলিম ১৭৩4'},
+ {t:'প্রতিবেশীর অধিকার',a:'مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلَا يُؤْذِ جَارَهُ',b:'যে আল্লাহ ও আখিরাতে বিশ্বাস করে, সে যেন তার প্রতিবেশীকে কষ্ট না দেয়।',e:'Whoever believes in Allah and the Last Day should not harm his neighbor.',r:'সহীহ বুখারি ৬০১৮; সহীহ মুসলিম ৪৭'}
+];
+var KALIMAS = [
+ {t:'প্রথম কালেমা: তাইয়্যেবা',a:'لَا إِلَٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَّسُولُ اللّٰهِ',p:'লা ইলাহা ইল্লাল্লাহু মুহাম্মাদুর রাসূলুল্লাহ।',b:'আল্লাহ ছাড়া কোনো উপাস্য নেই; মুহাম্মদ ﷺ আল্লাহর রাসূল।'},
+ {t:'দ্বিতীয় কালেমা: শাহাদাত',a:'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ',p:'আশহাদু আল্লা ইলাহা ইল্লাল্লাহু ওয়াহদাহু লা শারীকা লাহু, ওয়া আশহাদু আন্না মুহাম্মাদান আবদুহু ওয়া রাসূলুহু।',b:'আমি সাক্ষ্য দিচ্ছি, আল্লাহ ছাড়া কোনো উপাস্য নেই; তিনি এক, তাঁর কোনো শরিক নেই। এবং মুহাম্মদ ﷺ তাঁর বান্দা ও রাসূল।'},
+ {t:'তৃতীয় কালেমা: তামজীদ',a:'سُبْحَانَ اللّٰهِ وَالْحَمْدُ لِلّٰهِ وَلَا إِلَٰهَ إِلَّا اللّٰهُ وَاللّٰهُ أَكْبَرُ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ الْعَلِيِّ الْعَظِيمِ',p:'সুবহানাল্লাহি ওয়াল হামদু লিল্লাহি ওয়া লা ইলাহা ইল্লাল্লাহু ওয়াল্লাহু আকবার। ওয়া লা হাওলা ওয়া লা কুওয়াতা ইল্লা বিল্লাহিল আলিয়্যিল আযীম।',b:'আল্লাহ পবিত্র, সকল প্রশংসা আল্লাহর, আল্লাহ ছাড়া কোনো উপাস্য নেই, আল্লাহ মহান। মহান ও সর্বোচ্চ আল্লাহর সাহায্য ছাড়া কোনো শক্তি ও সামর্থ্য নেই।'},
+ {t:'চতুর্থ কালেমা: তাওহীদ',a:'لَا إِلَٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ يُحْيِي وَيُمِيتُ وَهُوَ حَيٌّ لَا يَمُوتُ أَبَدًا أَبَدًا',p:'লা ইলাহা ইল্লাল্লাহু ওয়াহদাহু লা শারীকা লাহু, লাহুল মুলকু ওয়া লাহুল হামদু, ইউহয়ী ওয়া ইউমীতু, ওয়া হুয়া হাইয়্যুল্লা ইয়ামূতু আবাদান আবাদা।',b:'আল্লাহ ছাড়া কোনো উপাস্য নেই, তিনি এক, তাঁর কোনো শরিক নেই। রাজত্ব ও প্রশংসা তাঁরই। তিনিই জীবিত করেন ও মৃত্যু দেন; তিনি চিরঞ্জীব, কখনো মৃত্যুবরণ করবেন না।'},
+ {t:'পঞ্চম কালেমা: ইস্তিগফার',a:'أَسْتَغْفِرُ اللّٰهَ رَبِّي مِنْ كُلِّ ذَنْبٍ أَذْنَبْتُهُ عَمَدًا أَوْ خَطَأً سِرًّا أَوْ عَلَانِيَةً وَأَتُوبُ إِلَيْهِ مِنَ الذَّنْبِ الَّذِي أَعْلَمُ وَمِنَ الذَّنْبِ الَّذِي لَا أَعْلَمُ',p:'আস্তাগফিরুল্লাহা রব্বী মিন কুল্লি জাম্বিন আযনাবতুহু আমাদান আও খাতাআন, সিররান আও আলানিয়াতান, ওয়া আতূবু ইলাইহি মিনায যাম্বিল্লাযী আ‘লামু ওয়া মিনায যাম্বিল্লাযী লা আ‘লামু।',b:'আমি আমার প্রতিপালক আল্লাহর কাছে ইচ্ছাকৃত, অনিচ্ছাকৃত, গোপন ও প্রকাশ্য সকল পাপের ক্ষমা চাই এবং যে পাপ জানি ও যে পাপ জানি না—সবকিছু থেকে তাঁর কাছে তওবা করি।'},
+ {t:'ষষ্ঠ কালেমা: রদ্দে কুফর',a:'اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ أَنْ أُشْرِكَ بِكَ شَيْئًا وَأَنَا أَعْلَمُ بِهِ وَأَسْتَغْفِرُكَ لِمَا لَا أَعْلَمُ بِهِ تُبْتُ عَنْهُ وَتَبَرَّأْتُ مِنَ الْكُفْرِ وَالشِّرْكِ وَالْكِذْبِ وَالْغِيبَةِ وَالْبِدْعَةِ وَالنَّمِيمَةِ وَالْفَوَاحِشِ وَالْبُهْتَانِ وَالْمَعَاصِي كُلِّهَا',p:'আল্লাহুম্মা ইন্নী আউযু বিকা মিন আন উশরিকা বিকা শাইআঁ ওয়া আনা আ‘লামু বিহী, ওয়া আস্তাগফিরুকা লিমা লা আ‘লামু বিহী, তুবতু আনহু ওয়া তাবাররা’তু মিনাল কুফরি ওয়াশ শিরকি ওয়াল কিযবি ওয়াল গীবাতি ওয়াল বিদ‘আতি ওয়ান নামীমাতি ওয়াল ফাওয়াহিশি ওয়াল বুহতানি ওয়াল মা‘আসী কুল্লিহা।',b:'হে আল্লাহ, জেনে-শুনে আপনার সঙ্গে কোনো কিছুকে শরিক করা থেকে আপনার আশ্রয় চাই। অজানা ভুলের জন্য ক্ষমা চাই। কুফর, শিরক, মিথ্যা, গিবত, বিদআত, চোগলখুরি, অশ্লীলতা, অপবাদ ও সব পাপ থেকে তওবা করে বিরত থাকার ঘোষণা দিচ্ছি।'}
+];
+function collectionMarkup(items, kind) {
+ var html='';
+ items.forEach(function(x,i){ html += '<div class="card reading-card"><b>' + n(i+1) + '. ' + x.t + '</b><div class="ar">' + x.a + '</div>' + (x.p ? '<div class="pr"><small>' + tr('বাংলা উচ্চারণ','Pronunciation') + '</small>' + x.p + '</div>' : '') + '<div class="muted" style="margin-top:8px">' + (S.lang==='bn'?x.b:x.e||x.b) + '</div>' + (x.r ? '<div class="muted sm" style="margin-top:7px">' + tr('সূত্র: ','Source: ') + x.r + '</div>' : '') + '</div>'; });
+ return html;
+}
 /* ---------- overlays ---------- */
 function ovHead(title) { return '<div class="ov-h"><button data-act="close" aria-label="back">' + IC.left + '</button><b>' + title + '</b></div>'; }
 function openOv(name, noPush) {
@@ -896,6 +922,15 @@ function openOv(name, noPush) {
         '<div class="muted sm" style="text-align:center">' + tr('শুনুন চাপলে প্লেয়ার ওই কার্ডেই খুলবে। স্ক্রিন বন্ধ করলেও চলবে, স্লাইডার টেনে যেকোনো জায়গা থেকে শোনা যাবে।', 'The player opens inside the card you tap. It keeps playing with the screen off; drag the slider to start from anywhere.') + '</div>';
       startSurPoll();
     }
+  } else if (name === 'duaHub') {
+    html = ovHead(tr('দোয়া এবং হাদিস', 'Dua and Hadith')) + '<div class="tiles inner-tiles"><button class="tile" data-act="collection" data-o="dua">' + IC.dua + tr('দোয়া', 'Duas') + '</button><button class="tile" data-act="collection" data-o="hadith">' + IC.dua + tr('হাদিস', 'Hadith') + '</button></div>';
+    el.innerHTML = html;
+  } else if (name === 'hadith') {
+    html = ovHead(tr('হাদিস', 'Hadith')) + collectionMarkup(HADITHS, 'hadith');
+    el.innerHTML = html;
+  } else if (name === 'kalima') {
+    html = ovHead(tr('কালেমা', 'Kalima')) + collectionMarkup(KALIMAS, 'kalima');
+    el.innerHTML = html;
   } else if (name === 'dua') {
     html = ovHead(tr('দোয়া', 'Duas')) +
       '<input class="content-search" id="duaSearch" type="search" autocomplete="off" placeholder="' + tr('দোয়া খুঁজুন…', 'Search duas…') + '" aria-label="' + tr('দোয়া খুঁজুন', 'Search duas') + '">' +
@@ -906,17 +941,19 @@ function openOv(name, noPush) {
 }
 function closeOv() {
   if (!ovName) return;
+  if (ovParent) { var parent = ovParent; ovParent = null; openOv(parent, true); return; }
   stopQibla(); stopSurPoll(); ovName = null; document.getElementById('ov').hidden = true;
   render();
 }
 var SURAHS = [
+  // Non-surah recitations always appear first; full Quran surahs follow canonical order.
   { id: 'ayatulkursi', bn: 'আয়াতুল কুরসি', en: 'Ayat al-Kursi', min: 2 },
   { id: 'tinkul', bn: 'তিন কুল', en: 'The Three Quls', min: 2 },
+  { id: 'hashr', bn: 'হাশরের শেষ ৩ আয়াত', en: 'Last 3 ayat of Al-Hashr', min: 2 },
   { id: 'yaseen', no: 36, bn: 'সূরা ইয়াসিন', en: 'Surah Yasin', min: 42 },
   { id: 'arrahman', no: 55, bn: 'সূরা আর রহমান', en: 'Surah Ar-Rahman', min: 17 },
   { id: 'waqiah', no: 56, bn: 'সূরা ওয়াকিয়াহ', en: "Surah Al-Waqi'ah", min: 18 },
-  { id: 'mulk', no: 67, bn: 'সূরা মুলক', en: 'Surah Al-Mulk', min: 15 },
-  { id: 'hashr', bn: 'হাশরের শেষ ৩ আয়াত', en: 'Last 3 ayat of Al-Hashr', min: 2 }
+  { id: 'mulk', no: 67, bn: 'সূরা মুলক', en: 'Surah Al-Mulk', min: 15 }
 ];
 var sur = { id: '', playing: false, pos: 0, dur: 0 }, surTimer = null, seeking = false, lastSeek = 0, lastCmd = 0;
 function sName(id) { for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].id === id) return L2([SURAHS[i].bn, SURAHS[i].en]); return ''; }
@@ -1102,7 +1139,8 @@ document.addEventListener('click', function (e) {
     case 'fshare': if (AP) { var dd = new Date(); AP.shareBackup({ text: JSON.stringify(collectBackup()), name: 'Noor-Namaz-backup-' + dd.getFullYear() + '-' + pad(dd.getMonth() + 1) + '-' + pad(dd.getDate()) + '.json' }).catch(bkErr); } break;
     case 'frestore': var bf = document.getElementById('bkfile'); if (bf) bf.click(); break;
     case 'frestoreyes': if (pendingFile) { var pf = pendingFile; hideSheet(); applyBackup(pf); } break;
-    case 'ov': openOv(el.dataset.o); break;
+    case 'ov': ovParent = null; openOv(el.dataset.o); break;
+    case 'collection': ovParent = 'duaHub'; openOv(el.dataset.o, true); break;
     case 'close': closeOv(false); break;
     case 'set':
       S[el.dataset.k] = v; saveS(); applyTheme(); reschedule(); render(); break;
