@@ -257,3 +257,30 @@ html.adh #main{padding-top:calc(62px + var(--sat))}
 .prog i{display:block;height:100%;background:var(--gold)}
 
 .sp-in input[type=range]{width:100%;accent-color:var(--gold);height:28px;margin:0}
+
+/* ---------- Dua / Surah search and serial number refinements ---------- */
+#ov .content-search {
+  display: block; width: 100%; max-width: none; min-width: 0;
+  height: 52px; margin: 8px 0 14px; padding: 10px 14px;
+  box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px;
+  outline: none; background: var(--card); color: var(--text);
+  font: inherit; font-size: 16px; appearance: none; -webkit-appearance: none;
+}
+#ov .content-search:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(233,196,106,.16); }
+#ov .content-search::placeholder { color: var(--muted); opacity: .9; }
+.dua-title-row { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 8px; }
+.dua-title-row .t { flex: 1; min-width: 0; margin: 0; line-height: 1.55; }
+.dua-number, .surah-number {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-width: 29px; height: 29px; padding: 0 7px; border-radius: 9px;
+  background: var(--gold); color: var(--onGold); font-size: 14px;
+  font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.surah-number { margin-right: 7px; vertical-align: middle; }
+.search-empty {
+  width: 100%; margin: 8px 0 12px; padding: 18px 12px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--muted); text-align: center; font-size: 16px;
+}
+.dua-reference { margin-top: 8px; line-height: 1.6; }
+

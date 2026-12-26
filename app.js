@@ -750,6 +750,16 @@ var PRON = [
  'রব্বানা আ-তিনা ফিদ দুনইয়া হাসানাতাও ওয়া ফিল আ-খিরাতি হাসানাতাও ওয়া ক্বিনা ‘আযাবান না-র।',
  'বিসমিল্লাহি ইউব্‌রীকা, ওয়া মিন কুল্লি দা-ইন ইয়াশফীকা, ওয়া মিন শাররি হাসিদিন ইযা হাসাদা, ওয়া শাররি কুল্লি যী ‘আইন।'
 ];
+
+/* Dua serial/reference helpers: supports both existing data layouts. */
+function duaNumber(d, index) {
+  if (d && typeof d[6] === 'number') return d[6];
+  if (d && typeof d[5] === 'number') return d[5];
+  return index + 1;
+}
+function duaReference(d) {
+  return d && typeof d[5] === 'string' ? d[5] : '';
+}
 function seg(k, v, opts) {
   return '<div class="seg">' + opts.map(function (o) { return '<button class="' + (v === o[0] ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
 }
@@ -831,15 +841,16 @@ function hasSearch(haystack, query) {
 }
 function duaSearchMarkup(query) {
   var found = DUAS.filter(function (d, i) {
-    return hasSearch([d[6], d[0], d[1], d[2], d[3], d[4], d[5], PRON[i]].join(' '), query);
+    return hasSearch([duaNumber(d, i), d[0], d[1], d[2], d[3], d[4], duaReference(d), PRON[i]].join(' '), query);
   });
   if (!found.length) return '<div class="search-empty">Not Found</div>';
   return found.map(function (d) {
     var di = DUAS.indexOf(d);
-    return '<div class="card dua"><div class="dua-title-row"><span class="dua-number">' + n(d[6]) + '</span><div class="t">' + L2([d[0], d[1]]) + '</div></div><div class="ar">' + d[2] + '</div>' +
-      '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + PRON[di] + '</div>' +
+    var ref = duaReference(d);
+    return '<div class="card dua"><div class="dua-title-row"><span class="dua-number">' + n(duaNumber(d, di)) + '</span><div class="t">' + L2([d[0], d[1]]) + '</div></div><div class="ar">' + d[2] + '</div>' +
+      '<div class="pr"><small>' + tr('বাংলা উচ্চারণ', 'Bangla pronunciation') + '</small>' + (PRON[di] || '') + '</div>' +
       '<div class="muted" style="margin-top:6px">' + (S.lang === 'bn' ? d[3] : d[4]) + '</div>' +
-      (d[5] ? '<div class="muted sm dua-reference">' + d[5] + '</div>' : '') + '</div>';
+      (ref ? '<div class="muted sm dua-reference">' + ref + '</div>' : '') + '</div>';
   }).join('');
 }
 function surahSearchMarkup(query) {
