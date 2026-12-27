@@ -886,10 +886,28 @@ var KALIMAS = [
  {t:'পঞ্চম কালেমা: ইস্তিগফার',a:'أَسْتَغْفِرُ اللّٰهَ رَبِّي مِنْ كُلِّ ذَنْبٍ أَذْنَبْتُهُ عَمَدًا أَوْ خَطَأً سِرًّا أَوْ عَلَانِيَةً وَأَتُوبُ إِلَيْهِ مِنَ الذَّنْبِ الَّذِي أَعْلَمُ وَمِنَ الذَّنْبِ الَّذِي لَا أَعْلَمُ',p:'আস্তাগফিরুল্লাহা রব্বী মিন কুল্লি জাম্বিন আযনাবতুহু আমাদান আও খাতাআন, সিররান আও আলানিয়াতান, ওয়া আতূবু ইলাইহি মিনায যাম্বিল্লাযী আ‘লামু ওয়া মিনায যাম্বিল্লাযী লা আ‘লামু।',b:'আমি আমার প্রতিপালক আল্লাহর কাছে ইচ্ছাকৃত, অনিচ্ছাকৃত, গোপন ও প্রকাশ্য সকল পাপের ক্ষমা চাই এবং যে পাপ জানি ও যে পাপ জানি না—সবকিছু থেকে তাঁর কাছে তওবা করি।'},
  {t:'ষষ্ঠ কালেমা: রদ্দে কুফর',a:'اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ أَنْ أُشْرِكَ بِكَ شَيْئًا وَأَنَا أَعْلَمُ بِهِ وَأَسْتَغْفِرُكَ لِمَا لَا أَعْلَمُ بِهِ تُبْتُ عَنْهُ وَتَبَرَّأْتُ مِنَ الْكُفْرِ وَالشِّرْكِ وَالْكِذْبِ وَالْغِيبَةِ وَالْبِدْعَةِ وَالنَّمِيمَةِ وَالْفَوَاحِشِ وَالْبُهْتَانِ وَالْمَعَاصِي كُلِّهَا',p:'আল্লাহুম্মা ইন্নী আউযু বিকা মিন আন উশরিকা বিকা শাইআঁ ওয়া আনা আ‘লামু বিহী, ওয়া আস্তাগফিরুকা লিমা লা আ‘লামু বিহী, তুবতু আনহু ওয়া তাবাররা’তু মিনাল কুফরি ওয়াশ শিরকি ওয়াল কিযবি ওয়াল গীবাতি ওয়াল বিদ‘আতি ওয়ান নামীমাতি ওয়াল ফাওয়াহিশি ওয়াল বুহতানি ওয়াল মা‘আসী কুল্লিহা।',b:'হে আল্লাহ, জেনে-শুনে আপনার সঙ্গে কোনো কিছুকে শরিক করা থেকে আপনার আশ্রয় চাই। অজানা ভুলের জন্য ক্ষমা চাই। কুফর, শিরক, মিথ্যা, গিবত, বিদআত, চোগলখুরি, অশ্লীলতা, অপবাদ ও সব পাপ থেকে তওবা করে বিরত থাকার ঘোষণা দিচ্ছি।'}
 ];
-function collectionMarkup(items, kind) {
- var html='';
- items.forEach(function(x,i){ html += '<div class="card reading-card"><b>' + n(i+1) + '. ' + x.t + '</b><div class="ar">' + x.a + '</div>' + (x.p ? '<div class="pr"><small>' + tr('বাংলা উচ্চারণ','Pronunciation') + '</small>' + x.p + '</div>' : '') + '<div class="muted" style="margin-top:8px">' + (S.lang==='bn'?x.b:x.e||x.b) + '</div>' + (x.r ? '<div class="muted sm" style="margin-top:7px">' + tr('সূত্র: ','Source: ') + x.r + '</div>' : '') + '</div>'; });
+function collectionMarkup(items, kind, query) {
+ var html='', found = items;
+ if (query) found = items.filter(function (x) { return hasSearch([x.t, x.a, x.p || '', x.b, x.e || '', x.r || ''].join(' '), query); });
+ if (!found.length) return '<div class="search-empty">Not Found</div>';
+ found.forEach(function(x){ var i = items.indexOf(x); html += '<div class="card reading-card"><b><span class="dua-number">' + n(i+1) + '</span> ' + x.t + '</b><div class="ar">' + x.a + '</div>' + (x.p ? '<div class="pr"><small>' + tr('বাংলা উচ্চারণ','Pronunciation') + '</small>' + x.p + '</div>' : '') + '<div class="muted" style="margin-top:8px">' + (S.lang==='bn'?x.b:x.e||x.b) + '</div>' + (x.r ? '<div class="muted sm" style="margin-top:7px">' + tr('সূত্র: ','Source: ') + x.r + '</div>' : '') + '</div>'; });
  return html;
+}
+function hadithSearchMarkup(query) { return collectionMarkup(HADITHS, 'hadith', query); }
+function clearOverlaySearch() {
+ var ids = ['duaSearch', 'surahSearch', 'hadithSearch'];
+ for (var i = 0; i < ids.length; i++) {
+   var input = document.getElementById(ids[i]);
+   if (input && input.value) {
+     input.value = '';
+     if (ids[i] === 'duaSearch') { var dr = document.getElementById('duaResults'); if (dr) dr.innerHTML = duaSearchMarkup(''); }
+     else if (ids[i] === 'surahSearch') { var sr = document.getElementById('surahResults'); if (sr) sr.innerHTML = surahSearchMarkup(''); }
+     else { var hr = document.getElementById('hadithResults'); if (hr) hr.innerHTML = hadithSearchMarkup(''); }
+     input.blur();
+     return true;
+   }
+ }
+ return false;
 }
 /* ---------- overlays ---------- */
 function ovHead(title) { return '<div class="ov-h"><button data-act="close" aria-label="back">' + IC.left + '</button><b>' + title + '</b></div>'; }
@@ -926,7 +944,9 @@ function openOv(name, noPush) {
     html = ovHead(tr('দোয়া এবং হাদিস', 'Dua and Hadith')) + '<div class="tiles inner-tiles"><button class="tile" data-act="collection" data-o="dua">' + IC.dua + tr('দোয়া', 'Duas') + '</button><button class="tile" data-act="collection" data-o="hadith">' + IC.dua + tr('হাদিস', 'Hadith') + '</button></div>';
     el.innerHTML = html;
   } else if (name === 'hadith') {
-    html = ovHead(tr('হাদিস', 'Hadith')) + collectionMarkup(HADITHS, 'hadith');
+    html = ovHead(tr('হাদিস', 'Hadith')) +
+      '<input class="content-search" id="hadithSearch" type="search" autocomplete="off" placeholder="' + tr('হাদিস খুঁজুন…', 'Search hadith…') + '" aria-label="' + tr('হাদিস খুঁজুন', 'Search hadith') + '">' +
+      '<div id="hadithResults">' + hadithSearchMarkup('') + '</div>';
     el.innerHTML = html;
   } else if (name === 'kalima') {
     html = ovHead(tr('কালেমা', 'Kalima')) + collectionMarkup(KALIMAS, 'kalima');
@@ -1141,7 +1161,7 @@ document.addEventListener('click', function (e) {
     case 'frestoreyes': if (pendingFile) { var pf = pendingFile; hideSheet(); applyBackup(pf); } break;
     case 'ov': ovParent = null; openOv(el.dataset.o); break;
     case 'collection': ovParent = 'duaHub'; openOv(el.dataset.o, true); break;
-    case 'close': closeOv(false); break;
+    case 'close': if (clearOverlaySearch()) break; closeOv(false); break;
     case 'set':
       S[el.dataset.k] = v; saveS(); applyTheme(); reschedule(); render(); break;
     case 'adj': S.adj[p] = clamp((S.adj[p] || 0) + d, -30, 30); saveS(); reschedule(); render(); break;
@@ -1187,6 +1207,10 @@ document.addEventListener('input', function (e) {
     var sr = document.getElementById('surahResults'); if (sr) sr.innerHTML = surahSearchMarkup(e.target.value);
     return;
   }
+  if (e.target && e.target.id === 'hadithSearch') {
+    var hr = document.getElementById('hadithResults'); if (hr) hr.innerHTML = hadithSearchMarkup(e.target.value);
+    return;
+  }
   if (e.target && e.target.id === 'sl') {
     seeking = true;
     var p1 = document.getElementById('sp1'); if (p1 && sur.dur) p1.textContent = fmtMS(e.target.value / 1000 * sur.dur);
@@ -1208,6 +1232,7 @@ document.addEventListener('change', function (e) {
 /* Called by the Android back button (see MainActivity.java). Returns true when the app handled it. */
 window.__nnBack = function () {
   if (sheetOpen()) { hideSheet(); return true; }
+  if (ovName && clearOverlaySearch()) return true;
   if (ovName) { closeOv(); return true; }
   if (tab !== 'home') { setTab('home'); return true; }
   return false;
