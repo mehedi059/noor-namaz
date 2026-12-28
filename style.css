@@ -288,3 +288,7 @@ html.adh #main{padding-top:calc(62px + var(--sat))}
 }
 .dua-reference { margin-top: 8px; line-height: 1.6; }
 
+
+
+/* ---------- Namaz education ---------- */
+.edu-intro{margin-bottom:12px}.edu-intro p{margin:7px 0 0}.edu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.edu-prayer{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px 13px;border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--text);min-width:0}.edu-prayer b{font-size:16px;color:var(--gold)}.edu-prayer span{font-size:12px;line-height:1.5;color:var(--muted)}.edu-full{width:100%;margin:9px 0}.edu-detail h3{margin:0 0 12px;color:var(--gold)}.edu-detail p{white-space:pre-line;line-height:1.85;margin:0}.edu-note{margin-top:16px;padding:12px;border-radius:12px;background:var(--card2);color:var(--muted);font-size:13px;line-height:1.7}@media(max-width:360px){.edu-grid{grid-template-columns:1fr}}

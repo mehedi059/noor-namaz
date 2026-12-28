@@ -948,6 +948,28 @@ function openOv(name, noPush) {
       '<input class="content-search" id="hadithSearch" type="search" autocomplete="off" placeholder="' + tr('হাদিস খুঁজুন…', 'Search hadith…') + '" aria-label="' + tr('হাদিস খুঁজুন', 'Search hadith') + '">' +
       '<div id="hadithResults">' + hadithSearchMarkup('') + '</div>';
     el.innerHTML = html;
+  } else if (name === 'namazEdu') {
+    html = ovHead(tr('নামাজ শিক্ষা', 'Learn Salah')) +
+      '<div class="card edu-intro"><b>' + tr('হানাফি মাজহাব অনুযায়ী নামাজ শিক্ষা', 'Salah according to the Hanafi school') + '</b><p class="muted sm">' + tr('ধাপে ধাপে শিখুন। স্থানীয় আলেমের কাছে উচ্চারণ ও আমল যাচাই করে নেবেন।', 'Learn step by step. Verify recitation and practice with a qualified local scholar.') + '</p></div>' +
+      '<div class="edu-grid">' +
+      [['fajr','ফজর','২ সুন্নত + ২ ফরজ'],['dhuhr','যোহর','৪ সুন্নত + ৪ ফরজ + ২ সুন্নত + ২ নফল'],['asr','আসর','৪ সুন্নত গায়রে মুয়াক্কাদা + ৪ ফরজ'],['maghrib','মাগরিব','৩ ফরজ + ২ সুন্নত + ২ নফল'],['isha','এশা','৪ সুন্নত গায়রে মুয়াক্কাদা + ৪ ফরজ + ২ সুন্নত + ২ নফল + ৩ বিতর']].map(function(x){ return '<button class="edu-prayer" data-act="edustep" data-v="'+x[0]+'"><b>'+x[1]+'</b><span>'+x[2]+'</span></button>'; }).join('') +
+      '</div><button class="edu-prayer edu-full" data-act="edustep" data-v="method"><b>' + tr('নামাজ পড়ার নিয়ম', 'How to perform salah') + '</b><span>' + tr('নিয়ত থেকে সালাম পর্যন্ত ধাপগুলো', 'From intention to salam') + '</span></button>' +
+      '<button class="edu-prayer edu-full" data-act="edustep" data-v="witr"><b>' + tr('বিতর নামাজ', 'Witr prayer') + '</b><span>' + tr('হানাফি পদ্ধতিতে ৩ রাকাত বিতর', 'Three rak‘ahs of Witr in the Hanafi method') + '</span></button>';
+    el.innerHTML = html;
+  } else if (name === 'namazDetail') {
+    var eduKey = window.__nnEduKey || 'method';
+    var eduData = {
+      method: ['নামাজ পড়ার নিয়ম','১. পবিত্রতা: অজু, কাপড়-শরীর-স্থান পাক এবং সতর ঢাকা নিশ্চিত করুন। ২. কিবলামুখী হয়ে দাঁড়ান। ৩. মনে মনে নির্দিষ্ট নামাজের নিয়ত করুন। ৪. তাকবিরে তাহরিমা বলে হাত বাঁধুন। ৫. সানা, আউযুবিল্লাহ, বিসমিল্লাহ, সূরা ফাতিহা ও একটি সূরা/আয়াত পড়ুন। ৬. আল্লাহু আকবার বলে রুকুতে যান; রুকুতে “সুবহানা রব্বিয়াল আযীম” অন্তত তিনবার পড়ুন। ৭. “সামিআল্লাহু লিমান হামিদাহ” বলে উঠুন; সোজা দাঁড়িয়ে “রব্বানা লাকাল হামদ” বলুন। ৮. তাকবির বলে সিজদায় যান; “সুবহানা রব্বিয়াল আ‘লা” অন্তত তিনবার পড়ুন। ৯. তাকবির বলে বসুন, আবার দ্বিতীয় সিজদা করুন। এভাবে এক রাকাত পূর্ণ। ১০. দুই রাকাত শেষে বসে আত্তাহিয়্যাতু পড়ুন। শেষ বৈঠকে আত্তাহিয়্যাতু, দরুদে ইবরাহিম ও দোয়া মাসুরা পড়ে ডানে-বামে সালাম ফেরান।'],
+      fajr: ['ফজরের নামাজ','ফজর: ২ রাকাত সুন্নতে মুয়াক্কাদা, এরপর ২ রাকাত ফরজ। প্রত্যেক রাকাতে সূরা ফাতিহার সঙ্গে অন্য সূরা/আয়াত পড়বেন। দুই রাকাতের দ্বিতীয় রাকাতে শেষ বৈঠক করে সালাম ফেরাবেন।'],
+      dhuhr: ['যোহরের নামাজ','যোহর: ৪ রাকাত সুন্নতে মুয়াক্কাদা, ৪ রাকাত ফরজ, ২ রাকাত সুন্নতে মুয়াক্কাদা; এরপর ২ রাকাত নফল পড়া যায়। ৪ রাকাত ফরজে প্রথম দুই রাকাতে ফাতিহার সঙ্গে সূরা পড়বেন; তৃতীয় ও চতুর্থ রাকাতে শুধু ফাতিহা পড়বেন। দ্বিতীয় রাকাতে প্রথম বৈঠক, চতুর্থ রাকাতে শেষ বৈঠক।'],
+      asr: ['আসরের নামাজ','আসর: ৪ রাকাত সুন্নতে গায়রে মুয়াক্কাদা, এরপর ৪ রাকাত ফরজ। ফরজের প্রথম দুই রাকাতে ফাতিহার সঙ্গে সূরা; শেষ দুই রাকাতে শুধু ফাতিহা। দ্বিতীয় রাকাতে প্রথম বৈঠক এবং চতুর্থ রাকাতে শেষ বৈঠক।'],
+      maghrib: ['মাগরিবের নামাজ','মাগরিব: ৩ রাকাত ফরজ, এরপর ২ রাকাত সুন্নতে মুয়াক্কাদা; চাইলে ২ রাকাত নফল। ফরজের প্রথম দুই রাকাতে ফাতিহার সঙ্গে সূরা; তৃতীয় রাকাতে শুধু ফাতিহা। দ্বিতীয় রাকাতে প্রথম বৈঠক, তৃতীয় রাকাতে শেষ বৈঠক।'],
+      isha: ['এশার নামাজ','এশা: ৪ রাকাত সুন্নতে গায়রে মুয়াক্কাদা, ৪ রাকাত ফরজ, ২ রাকাত সুন্নতে মুয়াক্কাদা, ২ রাকাত নফল এবং ৩ রাকাত বিতর। ৪ রাকাত ফরজের প্রথম দুই রাকাতে ফাতিহার সঙ্গে সূরা, শেষ দুই রাকাতে শুধু ফাতিহা পড়বেন।'],
+      witr: ['৩ রাকাত বিতর','হানাফি মাজহাবে বিতর ৩ রাকাত ও ওয়াজিব। তিন রাকাতেই সূরা ফাতিহার সঙ্গে অন্য সূরা পড়বেন। তৃতীয় রাকাতে কিরাতের পর তাকবির বলে হাত তুলে আবার হাত বাঁধুন এবং দোয়া কুনুত পড়ুন; এরপর রুকু, সিজদা, শেষ বৈঠক ও সালাম।']
+    };
+    var ed = eduData[eduKey] || eduData.method;
+    html = ovHead(tr(ed[0], ed[0])) + '<div class="card edu-detail"><h3>' + ed[0] + '</h3><p>' + ed[1] + '</p><div class="edu-note">' + tr('নোট: এটি প্রাথমিক নির্দেশিকা। জামাতে ইমামের অনুসরণ, মাসবুকের বিধান, ভুল হলে সিজদায়ে সাহু এবং নারী-পুরুষের কিছু মাসআলায় বিস্তারিত জানতে নির্ভরযোগ্য হানাফি আলেমের শিক্ষা নিন।', 'Note: This is an introductory guide. Learn detailed rulings on congregation, missed rak‘ahs, sajdah sahw and other jurisprudential details from a qualified Hanafi scholar.') + '</div></div>';
+    el.innerHTML = html;
   } else if (name === 'kalima') {
     html = ovHead(tr('কালেমা', 'Kalima')) + collectionMarkup(KALIMAS, 'kalima');
     el.innerHTML = html;
@@ -1161,6 +1183,7 @@ document.addEventListener('click', function (e) {
     case 'frestoreyes': if (pendingFile) { var pf = pendingFile; hideSheet(); applyBackup(pf); } break;
     case 'ov': ovParent = null; openOv(el.dataset.o); break;
     case 'collection': ovParent = 'duaHub'; openOv(el.dataset.o, true); break;
+    case 'edustep': window.__nnEduKey = v; ovParent = 'namazEdu'; openOv('namazDetail', true); break;
     case 'close': if (clearOverlaySearch()) break; closeOv(false); break;
     case 'set':
       S[el.dataset.k] = v; saveS(); applyTheme(); reschedule(); render(); break;
